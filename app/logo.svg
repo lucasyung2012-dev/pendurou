@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a62"/><stop offset="1" stop-color="#f2553a"/></linearGradient>
+<clipPath id="fl"><rect x="0" y="412" width="512" height="100"/></clipPath></defs>
+<rect width="512" height="512" fill="url(#g)"/>
+<g clip-path="url(#fl)" fill="#131f38" opacity=".16"><rect x="0" y="412" width="64" height="40"/><rect x="128" y="412" width="64" height="40"/><rect x="256" y="412" width="64" height="40"/><rect x="384" y="412" width="64" height="40"/><rect x="64" y="452" width="64" height="40"/><rect x="192" y="452" width="64" height="40"/><rect x="320" y="452" width="64" height="40"/><rect x="448" y="452" width="64" height="40"/><rect x="0" y="492" width="64" height="40"/><rect x="128" y="492" width="64" height="40"/><rect x="256" y="492" width="64" height="40"/><rect x="384" y="492" width="64" height="40"/></g>
+<ellipse cx="270" cy="448" rx="110" ry="14" fill="#131f38" opacity=".22"/>
+<line x1="256" y1="-10" x2="256" y2="112" stroke="#131f38" stroke-width="13" stroke-linecap="round"/>
+<g transform="rotate(-12 256 150)">
+ <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDB6bTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjV6IiBmaWxsPSIjMDAwIi8+PC9nPjwvc3ZnPg==" x="62" y="104" width="380" height="380"/>
+</g>
+<path d="M256 108 L256 150 A26 26 0 1 1 206 140" fill="none" stroke="#131f38" stroke-width="13" stroke-linecap="round"/>
+<path d="M96 250 q-20 40 0 82" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".75"/>
+<path d="M66 264 q-13 27 0 54" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".5"/>
+</svg>
