@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Treino de xadrez do Lucas</title>
+<meta name="claude:search" content="App de treino de xadrez em abas: início, brancas, pretas, erros e finais. Tabuleiro interativo com setas para treinar aberturas contra os lances que jogadores de rating parecido realmente fazem, e quebra-cabeças tirados de erros de partidas reais com explicação curta do que deu errado. Dá para testar qualquer lance e ver a resposta do motor, com placar de peças e destaque de peças em perigo. Visual escuro e coral, feito para o celular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0b1222);--card:light-dark(#fff,#151f36);--ink:light-dark(#101828,#eaf0fa);--mute:light-dark(#5b6782,#97a5c1);--line:light-dark(#dde3ee,#26324f);--soft:light-dark(#f2f5fa,#1c2742);--deep:#131f38;--acc:#ff6b4a;--good:#22b07d;--bad:#e5483a;--lt:#e4eaf3;--dk:#7f95b6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.1;margin:0}
+button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:max(14px,env(safe-area-inset-left,0px))}
+header.top{background:var(--deep);color:#fff;padding:14px 0}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header.top h1{font-size:20px;font-weight:800}
+header.top span{font-size:14px;color:#aab8d4;text-align:right}
+@media(max-width:420px){header.top h1{font-size:18px}header.top span{font-size:12px}}
+.ex .hd{font-size:12px;color:var(--mute)}
+nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--deep);border-top:1px solid #26365a;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav#nav .wrap{display:grid;grid-template-columns:repeat(5,1fr);padding-inline:4px}
+nav#nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;color:#9fb0cf;text-decoration:none;font-size:12px;font-weight:600;border-top:3px solid transparent}
+nav#nav a img{width:28px;height:28px}
+nav#nav a[aria-current=page]{color:#fff;border-top-color:var(--acc)}
+@media(min-width:900px){
+ body{padding-bottom:0}
+ nav#nav{position:sticky;top:0;bottom:auto;border-top:0;border-bottom:1px solid #26365a}
+ nav#nav .wrap{display:flex;gap:6px}
+ nav#nav a{flex-direction:row;gap:8px;font-size:15px;padding:10px 16px;border-top:0;border-bottom:3px solid transparent}
+ nav#nav a[aria-current=page]{border-bottom-color:var(--acc)}
+}
+section.tab{display:none;padding:16px 0 28px}section.tab.on{display:block}
+.h2{font-size:clamp(22px,3vw,30px);font-weight:800;margin:6px 0 12px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin-inline:-2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:0;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;text-align:left}
+.chip b{font-size:15px;white-space:nowrap}
+.chip small{font-size:13px;color:var(--mute);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
+.chip[aria-pressed=true] small{color:#c3cee4}
+.chips.wrapr{flex-wrap:wrap;overflow:visible}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:none;font-weight:600;font-size:15px;cursor:pointer;padding:0 6px}
+.seg button[aria-pressed=true]{background:var(--acc);color:#14203a}
+.trainer{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media(min-width:900px){.trainer{grid-template-columns:minmax(0,540px) minmax(0,1fr);gap:24px;align-items:start}}
+.bwrap{position:relative;width:100%;max-width:540px;margin:0 auto}
+#board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(8,16,36,.28);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sq{position:relative;background-size:100%;background-repeat:no-repeat;background-position:center;cursor:pointer}
+.sq.l{background-color:var(--lt)}.sq.d{background-color:var(--dk)}
+.sq.last{box-shadow:inset 0 0 0 999px rgba(255,210,70,.45)}
+.sq.sel{box-shadow:inset 0 0 0 999px rgba(255,107,74,.55)}
+.sq.hint{box-shadow:inset 0 0 0 5px var(--good)}
+.sq.bad{box-shadow:inset 0 0 0 999px rgba(229,72,58,.55)}
+.sq.hang{box-shadow:inset 0 0 0 5px var(--bad)}
+.sq.dz{box-shadow:inset 0 0 0 999px rgba(229,72,58,.38),inset 0 0 0 4px var(--bad)}.sq.fr{box-shadow:inset 0 0 0 999px rgba(34,176,125,.32),inset 0 0 0 4px var(--good)}
+.left{width:100%;max-width:540px;margin:0 auto}
+.strip{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:14px}
+#mat{display:grid;gap:2px}#mat .cap{display:flex;align-items:center;gap:0;min-height:20px;color:var(--mute);font-size:13px}#mat .cap img{width:20px;height:20px;margin-right:-5px}#mat .cap span{margin-left:10px}
+#mat b{font-size:14px}
+.toggle.sm{min-height:40px;font-size:14px;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.lose{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;align-items:center}.lose span{display:flex;align-items:center;gap:4px}.lose img{width:24px;height:24px}
+.btn.w{background:var(--deep);border-color:var(--deep);color:#fff}
+.sq.dot::after{content:"";position:absolute;inset:37%;border-radius:50%;background:rgba(16,24,48,.35)}
+.sq .c{position:absolute;font-size:10px;font-weight:700;opacity:.8;pointer-events:none}
+.sq .r{left:3px;top:1px}.sq .f{right:3px;bottom:0}
+.sq.l .c{color:var(--dk)}.sq.d .c{color:var(--lt)}
+.panel{display:grid;gap:12px;align-content:start}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.status{font-size:17px;font-weight:600;display:flex;gap:10px;align-items:flex-start}
+.status i{flex:none;width:14px;height:14px;border-radius:50%;margin-top:5px;background:var(--dk)}
+.status.ok i{background:var(--good)}.status.no i{background:var(--bad)}.status.me i{background:#fff;border:2px solid var(--ink)}.status.them i{background:#111;border:2px solid var(--mute)}
+.status small{display:block;font-weight:400;font-size:15px;color:var(--mute);margin-top:2px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.btn{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;cursor:pointer;padding:0 12px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#14203a}
+.res{border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.res.x{background:light-dark(#fde8e5,#3a1b1a)}.res.v{background:light-dark(#dff5ea,#123528)}
+.res b{font-size:15px}.res b em{font-style:normal;font-family:Sora,sans-serif;font-size:18px}
+.res.x b{color:var(--bad)}.res.v b{color:var(--good)}
+.res p{margin:0}
+.res button{justify-self:start;margin-top:4px;min-height:40px;border-radius:10px;border:0;background:rgba(0,0,0,.08);padding:0 12px;font-weight:600;cursor:pointer}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.tag.a{background:var(--acc);color:#14203a}
+.info{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:0 0 12px}
+.info b{color:var(--ink)}
+.prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
+.prog span{flex:1;height:8px;background:var(--line);border-radius:9px;overflow:hidden}
+.prog span i{display:block;height:100%;background:var(--good)}
+.ex h4{margin:0 0 8px;font:600 14px Inter,sans-serif;color:var(--mute)}
+.ex .r{display:grid;grid-template-columns:3.4em minmax(0,1fr) 2.8em 3.6em;gap:8px;align-items:center;font-size:14px;padding:3px 0}
+.ex .r.hl{font-weight:700}.ex .r.hl span:first-child{color:var(--acc)}
+.ex .t{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.ex .t i{display:block;height:100%;background:var(--dk)}.ex .r.hl .t i{background:var(--acc)}
+.ex .v{color:var(--mute);font-size:13px;text-align:right}
+.moves{font-size:14px;color:var(--mute);line-height:1.7}.moves b{color:var(--ink)}
+.toggle{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;min-height:44px}
+.toggle input{width:22px;height:22px;accent-color:var(--acc)}
+/* início */
+.hero{background:var(--deep);color:#fff;border-radius:18px;padding:20px;display:grid;gap:14px}
+.hero h2{font-size:clamp(24px,4vw,38px);font-weight:800}
+.hero .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.hero .n{background:#1d2c4d;border-radius:12px;padding:12px}
+.hero .n b{display:block;font:800 30px/1 Sora,sans-serif}.hero .n b.a{color:var(--acc)}
+.hero .n span{font-size:13px;color:#b5c2dc}
+.probs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:16px 0}
+.prob{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px;align-content:start}
+.prob .k{font:800 34px/1 Sora,sans-serif;color:var(--acc)}
+.prob h3{font-size:17px}
+.prob p{margin:0;color:var(--mute);font-size:15px}
+.prob a{justify-self:start;display:inline-flex;align-items:center;min-height:42px;padding:0 14px;border-radius:10px;background:var(--acc);color:#14203a;font-weight:700;text-decoration:none}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.bars .r{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 3em;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.bars .r:last-child{border:0}
+.bars .t{height:12px;background:var(--line);border-radius:6px;overflow:hidden}.bars .t i{display:block;height:100%}
+.bars small{color:var(--mute)}
+.plan{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.plan li{display:flex;gap:12px;align-items:flex-start}
+.plan li b{flex:none;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#14203a;display:grid;place-items:center;font-family:Sora,sans-serif}
+.small{font-size:13px;color:var(--mute)}
+footer{font-size:12px;color:var(--mute);padding:10px 0 24px}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.shake{animation:sh .22s 2}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><h1>Treino de xadrez</h1><span>LucasYung12 · rápidas 698</span></div></header>
+<nav id="nav" aria-label="Abas"><div class="wrap">
+<a href="#inicio" data-t="inicio"><img id="i-inicio" alt="">Início</a>
+<a href="#brancas" data-t="brancas"><img id="i-brancas" alt="">Brancas</a>
+<a href="#pretas" data-t="pretas"><img id="i-pretas" alt="">Pretas</a>
+<a href="#erros" data-t="erros"><img id="i-erros" alt="">Erros</a>
+<a href="#finais" data-t="finais"><img id="i-finais" alt="">Finais</a>
+</div></nav>
+
+<main class="wrap">
+<section class="tab" id="tab-inicio">
+<div class="hero">
+<h2>7 de cada 10 derrotas começam com um erro na abertura</h2>
+<div class="nums">
+<div class="n"><b>698</b><span>hoje · recorde 791</span></div>
+<div class="n"><b class="a">43%</b><span>dos erros: peça pendurada</span></div>
+<div class="n"><b class="a">5 s</b><span>por lance (sobram 7 min)</span></div>
+<div class="n"><b>99</b><span>derrotas em que você estava ganhando</span></div>
+</div>
+</div>
+<div class="probs">
+<div class="prob"><span class="k">1</span><h3>Peça pendurada</h3><p>Você deixa peça onde ele captura de graça. Foram 297 vezes.</p><a href="#erros">Treinar</a></div>
+<div class="prob"><span class="k">2</span><h3>Pressa</h3><p>Com 10 minutos, gaste 15–20 s nos lances 6 a 15. Antes de jogar: xeques, capturas, ameaças.</p></div>
+<div class="prob"><span class="k">3</span><h3>Francesa contra 2.d4</h3><p>Só 33% aqui. Falta a ideia principal: …c5 logo.</p><a href="#pretas" data-fam="b-e4d4">Treinar</a></div>
+<div class="prob"><span class="k">4</span><h3>Caro-Kann</h3><p>20% contra 1…c6. Jogue 2.d4 e 3.e5.</p><a href="#brancas" data-fam="w-c6">Treinar</a></div>
+</div>
+<div class="duo">
+<div class="box"><h3 style="margin-bottom:6px">Brancas · seus resultados</h3><div class="bars" id="sumW"></div></div>
+<div class="box"><h3 style="margin-bottom:6px">Pretas · seus resultados</h3><div class="bars" id="sumB"></div></div>
+</div>
+<div class="box" style="margin-top:12px"><h3 style="margin-bottom:10px">Todo dia, 30 minutos</h3>
+<ul class="plan">
+<li><b>1</b><span>10 min de abertura na aba Brancas ou Pretas</span></li>
+<li><b>2</b><span>5 erros seus na aba Erros</span></li>
+<li><b>3</b><span>1 a 3 partidas de 10 min. Perdeu 2 seguidas? Para por hoje.</span></li>
+</ul></div>
+</section>
+
+<section class="tab" id="tab-brancas"><div class="chips" id="famW"></div><div class="info" id="infoW"></div><div class="seg" id="segW"></div><div class="slot" id="slotW"></div></section>
+<section class="tab" id="tab-pretas"><div class="chips" id="famB"></div><div class="info" id="infoB"></div><div class="seg" id="segB"></div><div class="slot" id="slotB"></div></section>
+<section class="tab" id="tab-erros"><div class="chips" id="fTipo"></div><div class="seg" id="fCor"></div><div class="seg" id="fFase"></div><div class="slot" id="slotE"></div></section>
+<section class="tab" id="tab-finais"><div class="chips" id="fEnd"></div><div class="slot" id="slotF"></div></section>
+
+<div class="trainer" id="trainer" hidden>
+<div class="left"><div class="bwrap"><div id="board" aria-label="Tabuleiro"></div><svg id="arrows" viewBox="0 0 800 800" aria-hidden="true"></svg></div>
+<div class="strip"><div id="mat"></div><label class="toggle sm"><input type="checkbox" id="danger"> Mostrar perigos</label></div></div>
+<div class="panel" id="panel"></div>
+</div>
+<footer>Partidas do chess.com até 20/12/2026, analisadas com Stockfish 16. "Sua faixa" = 35.157 partidas rápidas de jogadores entre 500 e 900. Peças: cburnett (CC BY-SA 3.0). Regras: chess.js (BSD-2). Motor no navegador: Stockfish.js 10 (GPL). O progresso fica salvo neste navegador.</footer>
+</main>
+
+<script src="chess.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
