@@ -18,6 +18,11 @@ Em qualquer tabuleiro:
 - **Mostrar perigos**: pinta de vermelho as suas peças que podem ser capturadas de graça, e de verde as dele.
 - **Placar de peças**: "Você está ganhando por um cavalo", em vez de números como +1,3.
 
+## Abrir no celular
+
+O app fica em **https://lucasyung2012-dev.github.io/pendurou/** (GitHub Pages).
+No celular, abra o link e use **Adicionar à tela de início**: ele vira um ícone igual a um app.
+
 ## Como rodar
 
 O app é só HTML + JavaScript, sem build. Precisa de um servidor local (o Stockfish roda num Web Worker, que não funciona abrindo o arquivo direto):
