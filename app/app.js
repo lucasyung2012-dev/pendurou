@@ -152,7 +152,7 @@ function sfStart() {
   });
   return SF;
 }
-function sfGo(fen, depth) {
+function sfGo(fen, depth, only) {
   const job = sfQ.then(async () => {
     const w = await sfStart(); if (!w) return null;
     return new Promise(res => {
@@ -167,7 +167,7 @@ function sfGo(fen, depth) {
           const b = d.split(' ')[1]; if (!info.pv.length && b && b !== '(none)') info.pv = [b]; res(info);
         }
       };
-      w.postMessage('position fen ' + fen); w.postMessage(`go depth ${depth} movetime 1500`);
+      w.postMessage('position fen ' + fen); w.postMessage(`go depth ${depth} movetime 2500${only ? ' searchmoves ' + only : ''}`);
     });
   });
   sfQ = job.catch(() => {}); return job;
@@ -211,12 +211,16 @@ async function sbMove(m) {
   $('sbout').innerHTML = '';
   if (game.game_over()) { sbBusy = false; return sbStatus(game.in_checkmate() ? 'Xeque-mate! Você ganhou.' : 'Empate.', '', game.in_checkmate() ? 'ok' : ''); }
   sbStatus(`Você jogou ${esc(mine.san)}. Stockfish pensando…`, '', 'them');
-  const pre = await sfGo(before, 11);
+  const myU = mine.from + mine.to + (mine.promotion || '');
+  const best = await sfGo(before, 13);
+  const isBest = best && best.pv[0] === myU;
+  const mineA = isBest ? best : await sfGo(before, 13, myU);
   const fenAfter = game.fen();
-  const a = await sfGo(fenAfter, 12);
   if (!sb) { sbBusy = false; return; }
-  if (!a || !a.pv.length) { sbBusy = false; return sbStatus('Não deu para analisar.', '', 'no'); }
-  const preS = myScore(pre, true), postS = myScore(a, false);
+  if (!best || !mineA || mineA.pv.length < 2) { sbBusy = false; return sbStatus('Não deu para analisar.', '', 'no'); }
+  // mesma raiz e mesma profundidade: comparação justa entre o seu lance e o melhor
+  const a = { cp: -mineA.cp, mate: mineA.mate === null ? null : -mineA.mate, pv: mineA.pv.slice(1) };
+  const preS = myScore(best, true), postS = myScore(mineA, true);
   // sequência e peças perdidas
   const g = new Chess(fenAfter), sans = [], lost = { me: [], him: [] };
   for (const u of a.pv.slice(0, 6)) {
@@ -236,6 +240,7 @@ async function sbMove(m) {
   let verdict, cls;
   if (a.mate !== null && a.mate > 0) { verdict = `Não funciona: ele tem mate em ${a.mate}.`; cls = 'no'; }
   else if (a.mate !== null && a.mate < 0) { verdict = 'Ótimo: você tem mate!'; cls = 'ok'; }
+  else if (isBest) { verdict = 'Funciona! É o melhor lance.'; cls = 'ok'; }
   else if (preS - postS <= 60) { verdict = 'Funciona! Seu lance é bom.'; cls = 'ok'; }
   else if (preS - postS <= 200 && net <= 0) { verdict = 'Mais ou menos: não perde nada, mas tinha lance melhor.'; cls = ''; }
   else { verdict = net > 0 ? 'Não funciona: você perde material.' : 'Não funciona: ele fica bem melhor.'; cls = 'no'; }
