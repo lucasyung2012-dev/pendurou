@@ -8,7 +8,7 @@ O nome vem do meu erro mais comum: deixar peça **pendurada** (43% dos meus erro
 | Aba | O que faz |
 |---|---|
 | **Início** | Gráfico do rating, treino do dia, aberturas para focar e os 3 maiores problemas |
-| **Aberturas** | 28 aberturas (Italiana, Ponziani, London, Francesa, Holandesa, Albin…), cada uma com um mini-tabuleiro de ícone. Primeiro as que eu mais erro. Modos: **Aprender** (ramo por ramo: se ele jogar isto, eu jogo aquilo), **Treinar** (ele joga o que jogadores de 500–900 jogam de verdade), **Linhas** e **Erros** |
+| **Aberturas** | 29 aberturas (Italiana, Ponziani, London, Francesa, Holandesa, Gambito Alien…), cada uma com um mini-tabuleiro de ícone. Primeiro as que eu mais erro. Modos: **Aula** (a teoria lance por lance, com explicação, sem cobrança), **Praticar** (de memória; errou, tenta de novo, depois a resposta aparece), **Explorar** (todos os lances que ele pode jogar e a resposta; e jogar contra o que a faixa 500–900 joga) e **Erros**. Cada linha praticada volta para a **Revisão de hoje** em 1, 3, 7, 14 e 30 dias (repetição espaçada, como no Chessable). |
 | **Erros** | 693 posições das minhas partidas em que eu errei, com explicação curta e setas |
 | **Finais** | 8 finais essenciais (oposição, mates básicos, afogado) |
 
@@ -47,7 +47,8 @@ python3 scripts/rep_lines.py         # 6. valida as linhas do repertório
 python3 scripts/band.py              # 7. baixa partidas de jogadores da mesma faixa
 python3 scripts/bandpos.py           # 8. estatísticas de lances da faixa
 python3 scripts/openings.py          # 9. biblioteca de aberturas: gera app/openings.js
-python3 scripts/build.py             # 10. gera app/data.js
+python3 scripts/course.py            # 10. aulas (teoria escrita + Stockfish): gera app/course.js
+python3 scripts/build.py             # 10b. gera app/data.js
 python3 scripts/rating.py            # 11. curva do rating: gera app/rating.js
 ```
 

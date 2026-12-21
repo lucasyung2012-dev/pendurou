@@ -2,7 +2,7 @@
 const KEY = 'treino-xadrez-v1';
 let save = {};
 try { save = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-for (const k of ['lines', 'puz', 'ends', 'real', 'learn']) save[k] = save[k] || {};
+for (const k of ['lines', 'puz', 'ends', 'real', 'learn', 'srs']) save[k] = save[k] || {};
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
 const $ = id => document.getElementById(id);
@@ -351,6 +351,7 @@ function libView() {
   $('lib').hidden = false; $('opv').hidden = true; trainer.hidden = true;
   $('libSeg').innerHTML = segHtml([['w', 'Eu de brancas'], ['b', 'Eu de pretas']], libSide, 's');
   $('libSeg').querySelectorAll('[data-s]').forEach(b => b.onclick = () => { libSide = b.dataset.s; libView(); });
+  revCard($('libRev'));
   const list = OPEN.filter(o => o.side === libSide);
   const focus = list.filter(isFocus).sort((a, b) => b.errs - a.errs);
   const played = list.filter(o => !isFocus(o) && opRec(o).n).sort((a, b) => opRec(b).n - opRec(a).n);
@@ -361,24 +362,33 @@ function libView() {
     (played.length ? `<h3 class="sec"><span class="sdot g"></span>Você também joga</h3>${grid(played)}` : '') +
     (fresh.length ? `<h3 class="sec"><span class="sdot b"></span>Para aprender</h3>${grid(fresh)}` : '');
 }
-function opView(id) {
-  if (!op || op.id !== id) omode = 'learn';
+function opView(id, keepQueue) {
+  if (!keepQueue) queue = null;
+  if (!op || op.id !== id) { if (!keepQueue) { omode = 'aula'; chi = 0; } }
   op = opById[id]; libSide = op.side;
   $('lib').hidden = true; $('opv').hidden = false;
-  const { n, v } = opRec(op), nl = LINE_OP.filter(x => x === op.id).length, ne = opErrs(op).length;
-  $('opHead').innerHTML = `${mini(op.icon, op.side === 'b')}<div><span class="tag">${op.side === 'w' ? 'Você de brancas' : 'Você de pretas'}</span><h2>${esc(op.name)}</h2>
+  const { n, v } = opRec(op), ne = opErrs(op).length, K = COURSE[op.id];
+  $('opHead').innerHTML = `${mini(op.icon, op.side === 'b')}<div><span class="tag">${queue ? 'Revisão de hoje' : op.side === 'w' ? 'Você de brancas' : 'Você de pretas'}</span><h2>${esc(op.name)}</h2>
     <p>${n ? `Você fez <b style="color:${colr(v)}">${v}%</b> em ${n} jogos${ne ? ` · <b>${ne}</b> erros seus aqui` : ''}` : 'Você ainda não jogou esta abertura.'}</p></div>`;
-  const modes = [['learn', 'Aprender'], ['train', 'Treinar']];
-  if (nl) modes.push(['lines', `Linhas (${nl})`]);
+  const modes = [['aula', 'Aula'], ['prat', 'Praticar'], ['expl', 'Explorar']];
   if (ne) modes.push(['err', `Erros (${ne})`]);
-  if (!modes.some(m => m[0] === omode)) omode = 'learn';
-  $('opSeg').innerHTML = segHtml(modes, omode, 'o');
+  if (queue) omode = 'prat';
+  const segMode = omode === 'train' ? 'expl' : omode;
+  if (!modes.some(m => m[0] === segMode)) omode = 'aula';
+  $('opSeg').style.display = queue ? 'none' : '';
+  $('opSeg').innerHTML = segHtml(modes, segMode, 'o');
   $('opSeg').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { omode = b.dataset.o; opView(op.id); });
-  $('opHint').textContent = { learn: 'Ramo por ramo: se ele jogar isto, você joga aquilo.', train: 'Jogue de memória. Ele joga o que a sua faixa joga de verdade.', lines: 'Linhas com explicação em cada lance.', err: 'Posições das suas partidas onde você errou.' }[omode];
-  $('opTip').hidden = !op.tip; $('opTip').innerHTML = op.tip ? `<b>Dica</b> ${esc(op.tip)}` : '';
+  $('opHint').textContent = queue ? '' : { aula: 'Primeiro entenda: veja a linha lance por lance, com a explicação.', prat: 'Agora de memória. Errou? Tente de novo, sem pressa.', expl: 'Todos os lances que ele pode jogar e a sua resposta para cada um.', train: 'Ele joga o que a sua faixa joga de verdade. Você responde de memória.', err: 'Posições das suas partidas onde você errou.' }[omode];
+  $('opTip').hidden = !(omode === 'aula' && K && !queue);
+  const seen = chapters(op).some(c => save.srs[c.id]);
+  $('opTip').innerHTML = K ? `<details ${seen ? '' : 'open'}><summary><b>A ideia da abertura</b></summary>${esc(K.idea)}<ul>${K.plan.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${op.tip ? `<p><b>Dica</b> ${esc(op.tip)}</p>` : ''}</details>` : '';
   $('slotO').appendChild(trainer); trainer.hidden = false; sb = null; sbBusy = false;
-  if (omode === 'learn') learnStart(); else if (omode === 'train') trainStart(); else if (omode === 'lines') linesStart();
+  if (omode === 'aula') aulaStart(); else if (omode === 'prat') pratStart(); else if (omode === 'expl') learnStart(); else if (omode === 'train') trainStart();
   else puzzleStart(() => opErrs(op));
+}
+function startReview() {
+  const d = dueList(); if (!d.length) { location.hash = '#aberturas'; return; }
+  queue = d; chi = 0; omode = 'prat'; op = queue[0].o; opView(op.id, true);
 }
 const T = () => OT[op.id] || {};
 const lnode = () => T()[key4(game)];
@@ -408,12 +418,14 @@ function learnShow() {
         ${R && R.p ? '<span class="tag bad">erro dele</span>' : ''}<span class="ans">${R && R.m ? 'você: ' + esc(R.m) : ''}</span></button>`;
     }).join('');
     body = `<div class="status them"><i></i><div>Vez dele. O que ele pode jogar aqui?<small>Toque num lance (ou mexa a peça dele) para ver a sua resposta.</small></div></div><div class="brs">${kids}</div>`;
+    if (!lp.length) body += `<button class="btn p" id="lvs">Jogar contra a sua faixa ▶</button>`;
   }
   panel.innerHTML = `${lnote ? `<div class="note">${lnote}</div>` : ''}<div class="box lrn">${body}</div>
     <div class="acts"><button class="btn" id="lbk" ${lp.length ? '' : 'disabled'}>◀ Voltar</button><button class="btn" id="lrs">Recomeçar</button><button class="btn w" id="wi">E se…?</button></div>
     <div class="moves" id="mv">${moveList(op.pre.concat(lp), op.pre.length)}</div>`;
   lnote = '';
   if ($('lgo')) $('lgo').onclick = () => learnPlay(N.m);
+  if ($('lvs')) $('lvs').onclick = () => { omode = 'train'; opView(op.id); };
   panel.querySelectorAll('.brn').forEach(b => b.onclick = () => learnPlay(b.dataset.s));
   $('lbk').onclick = () => { lp.pop(); learnGo(false); };
   $('lrs').onclick = learnStart;
@@ -425,9 +437,9 @@ function learnMove(m) {
   const N = lnode(), r = new Chess(game.fen()).move(m); if (!r) return;
   if (N && 'm' in N) {
     if (clean(r.san) === clean(N.m)) return learnPlay(r.san);
-    shake(); status(`${esc(r.san)} não é o lance desta linha.`, `Aqui você joga ${esc(N.m)}. Para testar ${esc(r.san)}, use E se…?`, 'no');
+    lnote = `Aqui a teoria é <b>${esc(N.m)}</b> (seta verde). Para ver o que acontece com <b>${esc(r.san)}</b>, use <b>E se…?</b>`; learnShow();
   } else if (N && N.c.some(([s]) => clean(s) === clean(r.san))) learnPlay(r.san);
-  else if (N) { shake(); lnote = `${esc(r.san)} quase ninguém joga aqui. Para ver o que acontece, use <b>E se…?</b>`; learnShow(); }
+  else if (N) { lnote = `${esc(r.san)} quase ninguém joga aqui. Para ver o que acontece, use <b>E se…?</b>`; learnShow(); }
 }
 
 // Treinar: ele joga o que a sua faixa joga
@@ -478,7 +490,7 @@ function trainMove(m) {
     status(`${esc(r.san)} também é bom.`, 'Mas aqui treinamos outro lance. A peça está marcada.', '');
     marks = { [sqOf(game.fen(), N.m).from]: 'hint' }; draw();
   } else {
-    terrs++; shake();
+    terrs++;
     const g = new Chess(game.fen()); g.move(m);
     const hung = r.piece !== 'p' && g.moves({ verbose: true }).some(x => x.to === r.to);
     status(`${esc(r.san)} não.`, hung ? `Em ${r.to} a peça pode ser capturada.` : 'Tente outro lance ou peça uma dica.', 'no');
@@ -495,38 +507,143 @@ function trainEnd() {
   status(terrs ? `Fim da teoria · ${terrs} erro(s)` : 'Fim da teoria · sem erros!', 'Daqui pra frente cada um joga uma coisa. Termine o desenvolvimento e faça o roque.', terrs ? '' : 'ok');
 }
 
-// Linhas explicadas
-let L = null, idx = 0, li = 0, learnArrow = true, errs = 0;
-function linesStart() {
-  const mine = LINES.map((l, i) => i).filter(i => LINE_OP[i] === op.id);
-  if (!mine.includes(li)) li = mine[0];
-  panel.innerHTML = `<div class="chips wrapr">${mine.map(i => `<button class="chip" data-l="${i}" aria-pressed="${i === li}"><b>${esc(LINES[i].name.replace(/\s*\(.*?\)\s*/g, ' ').trim())}</b>${save.lines[i] ? '<small>✓ feita</small>' : ''}</button>`).join('')}</div>
-    <div class="box"><div class="status" id="st"></div></div>
-    <label class="toggle"><input type="checkbox" id="learn" ${learnArrow ? 'checked' : ''}> Mostrar o lance certo</label>
-    <div class="acts"><button class="btn w" id="wi">E se…?</button><button class="btn p" id="rs">Recomeçar</button></div><div class="moves" id="mv"></div>`;
-  $('wi').onclick = () => whatIf(null, op.side);
-  panel.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { li = +b.dataset.l; linesStart(); });
-  $('learn').onchange = e => { learnArrow = e.target.checked; lineGo(); };
-  $('rs').onclick = lineGo; lineGo();
+// ---------- aulas (teoria) e revisão espaçada ----------
+const KIND = { principal: 'Linha principal', variante: 'Variante', armadilha: 'Armadilha', estranho: 'Lance estranho', partida: 'Das suas partidas' };
+const INT = [0, 1, 3, 7, 14, 30];
+const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5);
+function chapters(o) {
+  const c = (COURSE[o.id] || { ch: [] }).ch.slice();
+  LINES.forEach((l, i) => { if (LINE_OP[i] === o.id) c.push({ id: 'L' + i, name: l.name, kind: 'partida', moves: l.moves, notes: l.notes, bad: [] }); });
+  return c;
 }
-function lineGo() { L = LINES[li]; idx = 0; errs = 0; reset(null, L.side === 'b'); onMove = lineMove; status('Sua vez', learnArrow ? 'A seta mostra o lance.' : 'Jogue de memória.', 'me'); lineStep(); }
-const lineMoves = () => L.moves.map((m, i) => (i % 2 ? '' : `${i / 2 + 1}. `) + (i < idx ? `<b>${esc(m)}</b>` : i === idx ? '<b>…</b>' : '')).join(' ');
-function lineStep() {
-  marks = {}; arrows = [];
-  $('mv').innerHTML = lineMoves();
-  if (idx >= L.moves.length) {
-    draw(); if (!learnArrow && !errs) { save.lines[li] = 1; store(); }
-    return status(errs ? `Linha completa · ${errs} erro(s)` : 'Linha completa!', learnArrow ? 'Agora desligue "Mostrar o lance certo" e jogue de memória.' : '', errs ? '' : 'ok');
+const ALLCH = OPEN.flatMap(o => chapters(o).map(c => ({ o, c })));
+const dueList = () => ALLCH.filter(({ c }) => save.srs[c.id] && save.srs[c.id].due <= today());
+function srsTag(c) {
+  const s = save.srs[c.id]; if (!s) return 'nova';
+  if (s.due <= today()) return 'revisar hoje';
+  const d = s.due - today(); return `nível ${s.lv} · revisar em ${d} dia${d > 1 ? 's' : ''}`;
+}
+function revCard(el) {
+  const n = dueList().length, seen = Object.keys(save.srs).length;
+  el.innerHTML = n ? `<a class="revc due" href="#aberturas/revisao"><span class="rn">${n}</span><span><strong>Revisão de hoje</strong><small>${n} linha${n > 1 ? 's' : ''} para jogar de memória. Leva uns ${Math.max(2, n * 1)} minutos.</small></span><em>Começar ▶</em></a>`
+    : `<div class="revc"><span class="rn ok">✓</span><span><strong>${seen ? 'Revisão em dia!' : 'Revisão de aberturas'}</strong><small>${seen ? 'Nada para revisar hoje. Aprenda uma aula nova.' : 'Faça uma aula e pratique: a linha volta para revisão nos dias certos (1, 3, 7, 14, 30 dias).'}</small></span></div>`;
+}
+
+let C = null, ai = 0, chi = 0, queue = null;
+function chPicker(list) {
+  return `<div class="chl">${list.map((c, i) => `<button class="chx" data-c="${i}" aria-pressed="${i === chi}"><span class="k k-${c.kind}">${KIND[c.kind]}</span><b>${esc(c.name)}</b><small>${srsTag(c)}</small></button>`).join('')}</div>`;
+}
+const plyName = i => `${Math.floor(i / 2) + 1}.${i % 2 ? '..' : ''} ${esc(C.moves[i])}`;
+const mine = i => (i % 2 === 0) === (op.side === 'w');
+function chMoves(upto, cur, hide) {
+  const n = hide ? Math.min(upto + 1, C.moves.length) : C.moves.length;
+  return C.moves.slice(0, n).map((m, i) => (i % 2 ? '' : `${i / 2 + 1}. `) + (i < upto ? `<button class="pl ${i === cur ? 'on' : ''}" data-p="${i + 1}">${esc(m)}</button>` : hide ? '…' : `<span class="fut">${esc(m)}</span>`)).join(' ');
+}
+
+// Aula: mostra cada lance com a explicação, sem cobrar nada
+function aulaStart() {
+  const list = chapters(op); if (chi >= list.length) chi = 0; C = list[chi]; ai = 0; aulaGo();
+}
+function aulaGo(animate) {
+  reset(null, op.side === 'b'); onMove = aulaMove;
+  for (let i = 0; i < ai; i++) play(C.moves[i]);
+  if (!animate) anim = null;
+  const list = chapters(op), end = ai >= C.moves.length;
+  arrows = [];
+  let head;
+  if (ai === 0) head = `<div class="status me"><i></i><div>${esc(C.name)}<small>Toque em ▶ para ver lance por lance. Cada lance tem a explicação.</small></div></div>`;
+  else {
+    const i = ai - 1, who = mine(i) ? 'você' : 'ele', bad = (C.bad || []).includes(i);
+    head = `<div class="status ${mine(i) ? 'me' : 'them'}"><i></i><div>${plyName(i)} <span class="who">${who}</span>${bad ? ' <span class="tag bad">erro dele</span>' : ''}<small>${esc(C.notes[String(i)] || '')}</small></div></div>`;
   }
-  if (game.turn() !== L.side) { draw(); later(() => { play(L.moves[idx]); lineNote(idx); idx++; lineStep(); }, 450); return; }
-  if (learnArrow) { const m = sqOf(game.fen(), L.moves[idx]); arrows = [[m.from, m.to, 'var(--good)']]; }
+  let next = '';
+  if (!end) {
+    const c = sqOf(game.fen(), C.moves[ai]);
+    if (mine(ai)) { arrows = [[c.from, c.to, 'var(--good)']]; next = `<p class="nx">Próximo: <b>você</b> joga <b>${esc(C.moves[ai])}</b> (seta verde). Toque ▶ ou mexa a peça.</p>`; }
+    else next = `<p class="nx">Próximo: lance <b>dele</b>. Toque ▶.</p>`;
+  } else {
+    next = `<div class="endc"><b>Fim da aula!</b><span>Agora jogue esta linha de memória.</span><button class="btn p" id="goPr">Praticar esta linha ▶</button></div>`;
+    if (!save.srs[C.id]) { save.srs[C.id] = { lv: 0, due: today() }; store(); }
+  }
+  panel.innerHTML = `${chPicker(list)}<div class="box">${head}${next}</div>
+    <div class="nav3"><button class="btn" id="aPrev" ${ai ? '' : 'disabled'} aria-label="Lance anterior">◀</button><button class="btn p" id="aNext" ${end ? 'disabled' : ''} aria-label="Próximo lance">▶</button><button class="btn w" id="wi">E se…?</button></div>
+    <div class="moves cm" id="mv">${chMoves(ai, ai - 1)}</div>`;
+  panel.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { chi = +b.dataset.c; aulaStart(); });
+  panel.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { ai = +b.dataset.p; aulaGo(); });
+  $('aPrev').onclick = () => { ai--; aulaGo(); };
+  $('aNext').onclick = () => { ai++; aulaGo(true); };
+  $('wi').onclick = () => whatIf(null, op.side);
+  if ($('goPr')) $('goPr').onclick = () => { omode = 'prat'; opView(op.id); };
   draw();
 }
-function lineNote(i) { const n = L.notes[String(i)]; if (n) status(`${Math.floor(i / 2) + 1}.${i % 2 ? '..' : ''} ${esc(L.moves[i])}`, esc(n), ''); }
-function lineMove(m) {
-  const r = new Chess(game.fen()).move(m);
-  if (r && clean(r.san) === clean(L.moves[idx])) { play(m); const i = idx; idx++; if (L.notes[String(i)]) lineNote(i); else status(`✓ ${esc(r.san)}`, '', 'ok'); lineStep(); }
-  else { errs++; shake(); const c = sqOf(game.fen(), L.moves[idx]); marks = { [c.from]: 'hint' }; status(`${r ? esc(r.san) + ' não' : 'Não'} é o lance.`, 'A peça certa está marcada.', 'no'); draw(); }
+function aulaMove(m) {
+  if (ai >= C.moves.length) return;
+  const r = new Chess(game.fen()).move(m); if (!r) return;
+  if (clean(r.san) === clean(C.moves[ai])) { ai++; return aulaGo(true); }
+  const s = panel.querySelector('.nx');
+  if (s) s.innerHTML = `Na aula a linha segue com <b>${esc(C.moves[ai])}</b>. Quer ver o que acontece com <b>${esc(r.san)}</b>? Use <b>E se…?</b>`;
+}
+
+// Praticar: de memória, com ajuda gentil, e revisão espaçada
+let miss = 0, tries2 = 0;
+function pratStart() {
+  const list = queue ? queue.map(x => x.c) : chapters(op); if (chi >= list.length) chi = 0; C = list[chi];
+  ai = 0; miss = 0; tries2 = 0;
+  reset(null, op.side === 'b'); onMove = pratMove;
+  panel.innerHTML = `${queue ? `<div class="qbar"><b>Revisão</b> ${chi + 1} de ${queue.length}<span class="prog"><span><i style="width:${100 * chi / queue.length}%"></i></span></span></div>` : chPicker(list)}
+    <div class="box"><div class="status" id="st"></div></div>
+    <div class="acts"><button class="btn" id="hint">Dica</button><button class="btn w" id="wi">E se…?</button><button class="btn" id="rs">Recomeçar</button></div>
+    <div class="moves cm" id="mv"></div>`;
+  if (!queue) panel.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { chi = +b.dataset.c; pratStart(); });
+  $('hint').onclick = pratHint; $('rs').onclick = pratStart; $('wi').onclick = () => whatIf(null, op.side);
+  status(esc(C.name), 'Jogue os seus lances de memória. Ele responde sozinho.', 'me');
+  pratStep();
+}
+function pratStep() {
+  marks = {}; arrows = []; tries2 = 0;
+  $('mv').innerHTML = chMoves(ai, -1, true);
+  if (ai >= C.moves.length) return pratEnd();
+  draw();
+  if (!mine(ai)) later(() => { play(C.moves[ai]); ai++; pratStep(); }, 500);
+}
+function pratMove(m) {
+  if (ai >= C.moves.length || !mine(ai)) return;
+  const r = new Chess(game.fen()).move(m); if (!r) return;
+  const note = C.notes[String(ai)] || '';
+  if (clean(r.san) === clean(C.moves[ai])) {
+    play(m); status(`✓ ${plyName(ai)}`, esc(note), 'ok'); ai++; return pratStep();
+  }
+  tries2++; if (tries2 === 1) miss++;
+  const c = sqOf(game.fen(), C.moves[ai]);
+  if (tries2 === 1) { marks = { [c.from]: 'hint' }; status(`Quase! ${esc(r.san)} não é o lance da linha.`, 'Tente de novo: a peça certa está marcada.', ''); }
+  else { marks = { [c.from]: 'hint' }; arrows = [[c.from, c.to, 'var(--good)']]; status(`O lance é ${esc(C.moves[ai])}.`, esc(note) + ' Jogue a seta.', ''); }
+  draw();
+}
+function pratHint() {
+  if (ai >= C.moves.length || !mine(ai)) return;
+  if (!tries2) miss++;
+  tries2 = 2; const c = sqOf(game.fen(), C.moves[ai]);
+  marks = { [c.from]: 'hint' }; arrows = [[c.from, c.to, 'var(--good)']];
+  status(`O lance é ${esc(C.moves[ai])}.`, esc(C.notes[String(ai)] || '') + ' Jogue a seta.', ''); draw();
+}
+window.__pr = () => ({ moves: C.moves, ai, me: ai < C.moves.length && mine(ai), next: ai < C.moves.length ? sqOf(game.fen(), C.moves[ai]) : null });
+function pratEnd() {
+  onMove = null; draw();
+  const s = save.srs[C.id] || { lv: 0, due: today() };
+  s.lv = miss ? 1 : Math.min(s.lv + 1, INT.length - 1); s.due = today() + INT[s.lv]; save.srs[C.id] = s;
+  if (!miss) save.real[op.id] = (save.real[op.id] || 0) + 1;
+  store();
+  const cl = panel.querySelector('.chl'); if (cl) { cl.outerHTML = chPicker(chapters(op)); panel.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { chi = +b.dataset.c; pratStart(); }); }
+  const more = queue && chi + 1 < queue.length;
+  const msg = miss ? `Linha completa · ${miss} lance(s) com ajuda` : 'Linha completa, sem ajuda!';
+  status(msg, `Ela volta para revisão ${INT[s.lv] === 1 ? 'amanhã' : `em ${INT[s.lv]} dias`}.`, miss ? '' : 'ok');
+  const b = document.createElement('div'); b.className = 'acts';
+  b.innerHTML = more ? `<button class="btn p" id="nxt">Próxima revisão ▶</button>` : queue ? `<a class="btn p" href="#inicio">Revisão terminada ✓</a>` : `<button class="btn p" id="nxt">Próxima linha ▶</button>`;
+  panel.insertBefore(b, $('mv'));
+  if ($('nxt')) $('nxt').onclick = () => {
+    if (queue) { chi++; op = queue[chi].o; opView(op.id, true); }
+    else { chi = (chi + 1) % chapters(op).length; pratStart(); }
+  };
 }
 
 
@@ -669,6 +786,7 @@ function inicio() {
   chart();
   const focus = OPEN.filter(isFocus).sort((a, b) => b.errs - a.errs).slice(0, 4);
   $('focusOps').innerHTML = focus.map((o, i) => opCard(o, i)).join('');
+  revCard($('revHome'));
 }
 addEventListener('resize', () => { if (location.hash.slice(1) === 'inicio' || !location.hash) chart(); });
 $('rPill').textContent = R_NOW[1];
@@ -680,7 +798,7 @@ function route() {
   document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
   document.querySelectorAll('#nav a').forEach(a => a.dataset.t === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   sb = null; sbBusy = false; clearTimeout(timer); scrollTo(0, 0);
-  if (t === 'aberturas') { if (sub && opById[sub]) opView(sub); else libView(); return; }
+  if (t === 'aberturas') { if (sub === 'revisao') startReview(); else if (sub && opById[sub]) opView(sub); else libView(); return; }
   if (t === 'erros') { $('slotE').appendChild(trainer); trainer.hidden = false; return errosTab(); }
   if (t === 'finais') { $('slotF').appendChild(trainer); trainer.hidden = false; return finaisTab(); }
   trainer.hidden = true; inicio();

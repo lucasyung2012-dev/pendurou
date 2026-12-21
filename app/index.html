@@ -212,6 +212,28 @@ section.tab.on{animation:tabIn .32s ease both}
 @keyframes segOn{from{transform:scale(.94)}to{transform:none}}
 .status{animation:fadeIn .25s ease}
 .trainer[hidden]{display:none}
+.revc{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px;color:inherit;text-decoration:none}
+.revc.due{background:var(--deep);border-color:var(--deep);color:#fff}.revc.due small{color:#c3cee4}
+.revc span:nth-child(2){flex:1}.revc strong{display:block;font:700 17px Sora,sans-serif}.revc small{font-size:14px;color:var(--mute)}
+.revc .rn{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 20px Sora,sans-serif;background:var(--acc);color:#14203a}.revc .rn.ok{background:var(--good);color:#fff}
+.revc em{font-style:normal;font-weight:700;color:var(--acc);white-space:nowrap}
+.chl{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px;margin-inline:-2px}.chl::-webkit-scrollbar{display:none}
+.chx{flex:none;width:200px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:inherit;text-align:left;cursor:pointer;font:inherit}
+.chx b{font-size:14px;line-height:1.25}.chx small{font-size:12px;color:var(--mute)}
+.chx[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}.chx[aria-pressed=true] small{color:#c3cee4}
+.chx .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.chx .k-principal{background:#22b07d22;color:var(--good)}.chx .k-armadilha{background:#e5483a22;color:var(--bad)}.chx .k-estranho{background:#ff6b4a26;color:var(--acc)}
+.chx[aria-pressed=true] .k{background:#ffffff22;color:#fff}
+.who{font-size:12px;font-weight:700;text-transform:uppercase;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--mute);vertical-align:2px}
+.nx{margin:10px 0 0;font-size:15px;color:var(--mute)}.nx b{color:var(--ink)}
+.endc{margin-top:12px;display:grid;gap:6px}.endc b{font:700 17px Sora,sans-serif;color:var(--good)}.endc span{color:var(--mute);font-size:15px}
+.nav3{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px}.nav3 .btn{font-size:20px}.nav3 #wi{font-size:15px}
+.moves.cm{line-height:2}.moves.cm .pl{font:inherit;font-weight:700;border:0;background:none;color:inherit;padding:2px 4px;border-radius:6px;cursor:pointer}.moves.cm .pl.on{background:var(--acc);color:#14203a}.moves.cm .fut{color:var(--line)}
+.qbar{display:flex;align-items:center;gap:10px;font-size:15px}.qbar .prog{flex:1}
+.tipbox summary{cursor:pointer;list-style:none}.tipbox summary::-webkit-details-marker{display:none}.tipbox summary b::after{content:' ▾';color:var(--mute)}.tipbox details[open] summary{margin-bottom:4px}
+.tipbox ul{margin:6px 0 0;padding-left:20px}.tipbox li{margin:2px 0}.tipbox p{margin:6px 0 0}
+.chx,.revc{transition:transform .14s ease,background-color .22s ease}.chx:active,a.revc:active{transform:scale(.96)}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -228,9 +250,11 @@ section.tab.on{animation:tabIn .32s ease both}
  <p class="small">Partidas rápidas valendo rating, desde maio de 2025. Toque no gráfico para ver cada partida.</p>
 </div>
 
+<div id="revHome"></div>
+
 <h3 class="sec">Treino de hoje · 30 minutos</h3>
 <div class="steps">
- <a class="step" href="#aberturas" style="--i:0"><b>1</b><span><strong>Aberturas</strong><small>10 min no modo Aprender ou Treinar</small></span></a>
+ <a class="step" href="#aberturas" style="--i:0"><b>1</b><span><strong>Aberturas</strong><small>Revisão de hoje + 1 aula nova</small></span></a>
  <a class="step" href="#erros" style="--i:1"><b>2</b><span><strong>Seus erros</strong><small>5 posições das suas partidas</small></span></a>
  <div class="step" style="--i:2"><b>3</b><span><strong>Jogue 1 a 3 partidas</strong><small>Perdeu 2 seguidas? Para por hoje.</small></span></div>
 </div>
@@ -247,7 +271,7 @@ section.tab.on{animation:tabIn .32s ease both}
 </section>
 
 <section class="tab" id="tab-aberturas">
-<div id="lib"><div class="seg" id="libSeg"></div><div id="libBody"></div></div>
+<div id="lib"><div id="libRev"></div><div class="seg" id="libSeg"></div><div id="libBody"></div></div>
 <div id="opv" hidden>
  <a class="back" href="#aberturas">◀ Todas as aberturas</a>
  <div class="ophead" id="opHead"></div>
@@ -277,6 +301,7 @@ section.tab.on{animation:tabIn .32s ease both}
 <script src="data.js"></script>
 <script src="openings.js"></script>
 <script src="rating.js"></script>
+<script src="course.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
