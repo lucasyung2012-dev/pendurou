@@ -40,6 +40,7 @@ Os scripts em `scripts/` geram `app/data.js`, `app/openings.js` e `app/rating.js
 
 ```bash
 scripts/baixar.sh lucasyung12        # 1. baixa as partidas do chess.com
+python3 scripts/lichess.py           # 1b. baixa as partidas do Lichess (work/data/g-lichess.json)
 python3 scripts/stats.py             # 2. organiza as partidas
 python3 scripts/engine.py            # 3. Stockfish acha os erros (alguns minutos)
 python3 scripts/puz.py               # 4. transforma os erros em exercícios

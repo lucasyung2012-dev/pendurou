@@ -264,6 +264,8 @@ h3.sec{font-size:17px;margin:20px 0 10px}
 .gbar{height:10px;border-radius:99px;background:#273a63;overflow:hidden}.gbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),#ffb34a);transition:width 1s cubic-bezier(.2,.8,.2,1)}
 .hlink{justify-self:center;border:0;background:none;color:#a9b7d3;font-weight:600;font-size:14px;padding:4px 10px;cursor:pointer}.hlink span{display:inline-block;transition:transform .25s}.hlink[aria-expanded=true] span{transform:rotate(180deg)}
 #chartCard{margin-top:10px;animation:popIn .3s ease both}
+.src{justify-self:start;display:flex;gap:4px;background:#0f1a30;border-radius:99px;padding:3px}.src button{border:0;background:none;color:#a9b7d3;font:700 13px Inter,sans-serif;padding:6px 12px;border-radius:99px;cursor:pointer;transition:background .2s,color .2s}.src button.on{background:#2a3d66;color:#fff}
+.hn .none{font:700 18px/1.3 Inter,sans-serif;max-width:220px;padding:8px 0}
 #revHome{margin-top:12px}.revc.nxt{background:var(--card);border-color:var(--line);color:inherit}.revc.nxt small{color:var(--mute)}.revc.nxt em{color:var(--acc)}
 .revc{margin-bottom:0}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
@@ -346,18 +348,19 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 <main class="wrap">
 <section class="tab" id="tab-inicio">
 <div class="hero2">
+ <div class="src" id="hSrc" role="tablist" aria-label="Site"><button data-s="li">Lichess</button><button data-s="cc">chess.com</button></div>
  <div class="hr1">
-  <div class="hn"><small>Seu rating · rápidas</small><b id="hR"></b><span id="hD"></span></div>
+  <div class="hn"><small id="hLab">Seu rating · rápidas</small><b id="hR"></b><span id="hD"></span></div>
   <svg id="spark" viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true"></svg>
  </div>
- <div class="goal"><div class="gt"><span>Meta: voltar ao recorde</span><b id="gTxt"></b></div><div class="gbar"><i id="gFill"></i></div></div>
+ <div class="goal"><div class="gt"><span id="gLab">Meta: voltar ao recorde</span><b id="gTxt"></b></div><div class="gbar"><i id="gFill"></i></div></div>
  <button class="hlink" id="hChart" aria-expanded="false">Ver gráfico <span>▾</span></button>
 </div>
 <div class="card rating" id="chartCard" hidden>
  <div class="ch"><h2>Seu rating</h2><div class="seg sm" id="rSeg"></div></div>
  <div class="rstats" id="rStats"></div>
  <div class="chart" id="chart"></div>
- <p class="small">Partidas rápidas valendo rating, desde maio de 2025. Toque no gráfico para ver cada partida.</p>
+ <p class="small" id="chNote">Partidas rápidas valendo rating, desde maio de 2025. Toque no gráfico para ver cada partida.</p>
 </div>
 <div id="revHome"></div>
 <div class="tiles">
