@@ -858,18 +858,25 @@ function ourOpening() {
   for (const o of OPEN) if (o.pre.length <= A.i && o.pre.every((m, k) => clean(A.moves[k]) === clean(m)) && (!best || o.pre.length > best.pre.length)) best = o;
   return best;
 }
+function bookPly() {  // até onde a partida segue a teoria (a última posição com nome de abertura)
+  if (typeof ECO === 'undefined') return 0;
+  const t = new Chess(); let n = 0;
+  A.moves.forEach((m, k) => { t.move(m); if (ECO[fenKey(t.fen())]) n = k + 1; });
+  return n;
+}
 function classify(k) {  // lance k (0 = primeiro), usando a análise de antes e de depois
   const g = new Chess(A.start || undefined); for (let j = 0; j < k; j++) g.move(A.moves[j]);
   const before = A.cache[g.fen()], mv = g.move(A.moves[k]), after = A.cache[g.fen()];
   if (!before || !before.lines[0] || !mv) return null;
   if (g.in_checkmate()) return 'best';
-  if (!after || before.depth < 14 || after.depth < 14) return null;
-  const e = ecoName(g); if (e && e.book && !A.start) return 'book';
+  if (!after || before.depth < 12 || after.depth < 12) return null;
+  if (!A.start && k < bookPly()) return 'book';
   const bestU = before.lines[0].pv[0], u = mv.from + mv.to + (mv.promotion || '');
   if (u === bestU || u === bestU.slice(0, 4) && !mv.promotion) return 'best';
   if (!after.lines[0]) return null;
   const loss = wp(asCp(before.lines[0])) - wp(-asCp(after.lines[0]));
-  return loss < 0.02 ? 'best' : loss < 0.05 ? 'good' : loss < 0.1 ? 'inacc' : loss < 0.2 ? 'mist' : 'blun';
+  const cpl = asCp(before.lines[0]) + asCp(after.lines[0]);  // quanto o lance perdeu, em centésimos de peão
+  return loss < 0.02 ? 'best' : loss < 0.05 ? 'good' : loss < 0.1 ? 'inacc' : loss < 0.2 || cpl < 200 ? 'mist' : 'blun';
 }
 function anTab() {
   sb = null; sbBusy = false; onSq = null; A.editing = false;
