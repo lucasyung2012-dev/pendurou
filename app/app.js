@@ -30,7 +30,7 @@ function mini(boardFen, asBlack) {
 
 // ---------- board ----------
 const boardEl = $('board'), arrowsEl = $('arrows'), panel = $('panel');
-let game = new Chess(), flip = false, sel = null, last = null, marks = {}, arrows = [], onMove = null, timer = null;
+let game = new Chess(), flip = false, sel = null, last = null, marks = {}, arrows = [], onMove = null, onSq = null, timer = null;
 const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
 function key4(g) {
   const p = g.fen().split(' ');
@@ -67,7 +67,9 @@ function draw() {
 }
 const clearDots = () => { for (const k in marks) if (marks[k] === 'dot') delete marks[k]; };
 boardEl.addEventListener('click', e => {
-  const t = e.target.closest('.sq'); if (!t || !onMove) return;
+  const t = e.target.closest('.sq'); if (!t) return;
+  if (onSq) return onSq(t.dataset.sq);
+  if (!onMove) return;
   const sq = t.dataset.sq, p = game.get(sq);
   if (sel) {
     const mv = game.moves({ square: sel, verbose: true }).find(m => m.to === sq);
@@ -172,7 +174,7 @@ function sfStart() {
     const tryW = (f, next) => {
       let w; try { w = new Worker(f); } catch (e) { return next ? next() : res(null); }
       const to = setTimeout(() => { w.terminate(); next ? next() : res(null); }, 8000);
-      w.onmessage = e => { if (e.data === 'uciok') { clearTimeout(to); res(w); } };
+      w.onmessage = e => { if (e.data === 'uciok') { clearTimeout(to); w.postMessage('setoption name Contempt value 0'); w.postMessage('setoption name Hash value 64'); res(w); } };
       w.onerror = () => { clearTimeout(to); w.terminate(); next ? next() : res(null); };
       w.postMessage('uci');
     };
@@ -195,7 +197,7 @@ function sfGo(fen, depth, only) {
           const b = d.split(' ')[1]; if (!info.pv.length && b && b !== '(none)') info.pv = [b]; res(info);
         }
       };
-      w.postMessage('position fen ' + fen); w.postMessage(`go depth ${depth} movetime 2500${only ? ' searchmoves ' + only : ''}`);
+      w.postMessage('setoption name MultiPV value 1'); w.postMessage('position fen ' + fen); w.postMessage(`go depth ${depth} movetime 2500${only ? ' searchmoves ' + only : ''}`);
     });
   });
   sfQ = job.catch(() => {}); return job;
@@ -791,13 +793,251 @@ function inicio() {
 addEventListener('resize', () => { if (location.hash.slice(1) === 'inicio' || !location.hash) chart(); });
 $('rPill').textContent = R_NOW[1];
 
+// ---------- Analisar: qualquer posição, Stockfish forte, nome da abertura ----------
+const AN_DEPTH = 22;
+// uma busca de cada vez: para mudar de posição, manda "stop" e espera o "bestmove"
+const LV = { run: null, want: null, stopping: false, idle: [] };
+async function sfLive(fen, cb) {
+  const w = await sfStart(); if (!w) return cb(null);
+  LV.want = { fen, cb };
+  await sfQ;
+  if (LV.want && LV.want.fen === fen && LV.want.cb === cb) lvPump(w);
+}
+function lvPump(w) {
+  if (LV.run) {
+    if (!LV.stopping) { LV.stopping = true; w.postMessage('stop'); const t = setInterval(() => LV.run ? w.postMessage('stop') : clearInterval(t), 400); }
+    return;
+  }
+  const job = LV.want; LV.want = null;
+  if (!job) { LV.idle.splice(0).forEach(f => f()); return; }
+  LV.run = job; LV.stopping = false; const lines = [];
+  w.onmessage = e => {
+    const d = String(e.data);
+    if (d.startsWith('bestmove')) { const j = LV.run, stopped = LV.stopping; LV.run = null; LV.stopping = false; if (j && !stopped) j.cb({ lines, done: true }); lvPump(w); return; }
+    if (LV.stopping || !d.startsWith('info') || !d.includes(' pv ')) return;
+    const dp = +(d.match(/ depth (\d+)/) || [])[1], k = +(d.match(/ multipv (\d+)/) || [0, 1])[1], m = d.match(/score (cp|mate) (-?\d+)/);
+    if (!m || /lowerbound|upperbound/.test(d)) return;
+    lines[k - 1] = { depth: dp, cp: m[1] === 'cp' ? +m[2] : null, mate: m[1] === 'mate' ? +m[2] : null, pv: d.split(' pv ')[1].trim().split(' ') };
+    job.cb({ lines, done: false });
+  };
+  w.postMessage('setoption name MultiPV value 3'); w.postMessage('position fen ' + job.fen); w.postMessage(`go depth ${AN_DEPTH}`);
+}
+function sfStopLive() {
+  if (!SF) return;
+  LV.want = null;
+  const p = SF.then(w => new Promise(res => {
+    if (!w) return res();
+    const fin = () => { w.postMessage('setoption name MultiPV value 1'); res(); };
+    if (!LV.run) return fin();
+    LV.idle.push(fin); lvPump(w);
+  }));
+  sfQ = sfQ.then(() => p);
+}
+
+const wp = cp => 1 / (1 + Math.exp(-0.00368208 * cp));
+const asCp = l => l.mate !== null ? (l.mate > 0 ? 10000 - l.mate : -10000 - l.mate) : l.cp;  // do lado que joga
+const fmtEv = (l, white) => {  // texto da avaliação do ponto de vista das brancas
+  if (!l) return '…';
+  if (l.mate !== null) { const m = white ? l.mate : -l.mate; return (m > 0 ? '#' : '#-') + Math.abs(m); }
+  const c = (white ? l.cp : -l.cp) / 100; return (c > 0 ? '+' : '') + c.toFixed(1);
+};
+const CLS = { best: ['Melhor lance', '★', 'b'], good: ['Bom lance', '✓', 'g'], inacc: ['Imprecisão', '?!', 'i'], mist: ['Erro', '?', 'm'], blun: ['Erro grave', '??', 'x'], book: ['Lance de teoria', '📖', 'k'] };
+let A = { start: null, moves: [], i: 0, cache: {}, editing: false, pal: 'wq', turn: 'w', full: null, flipped: false };
+const anFen = () => { const g = new Chess(A.start || undefined); for (let k = 0; k < A.i; k++) g.move(A.moves[k]); return g; };
+const fenKey = f => f.split(' ').slice(0, 3).join(' ');
+function ecoName(g) {
+  if (typeof ECO === 'undefined') return null;
+  const h = g.history(), t = new Chess(A.start || undefined), seq = [fenKey(t.fen())];
+  h.forEach(m => { t.move(m); seq.push(fenKey(t.fen())); });
+  for (let k = seq.length - 1; k >= 0; k--) if (ECO[seq[k]]) return { eco: ECO[seq[k]][0], name: ECO[seq[k]][1], book: k === seq.length - 1 };
+  return null;
+}
+function ourOpening() {
+  if (A.start) return null;
+  let best = null;
+  for (const o of OPEN) if (o.pre.length <= A.i && o.pre.every((m, k) => clean(A.moves[k]) === clean(m)) && (!best || o.pre.length > best.pre.length)) best = o;
+  return best;
+}
+window.__an = () => A;
+function bookPly() {  // até onde a partida segue a teoria (a última posição com nome de abertura)
+  if (typeof ECO === 'undefined') return 0;
+  const t = new Chess(); let n = 0;
+  A.moves.forEach((m, k) => { t.move(m); if (ECO[fenKey(t.fen())]) n = k + 1; });
+  return n;
+}
+function classify(k) {  // lance k (0 = primeiro), usando a análise de antes e de depois
+  const g = new Chess(A.start || undefined); for (let j = 0; j < k; j++) g.move(A.moves[j]);
+  const before = A.cache[g.fen()], mv = g.move(A.moves[k]), after = A.cache[g.fen()];
+  if (!before || !before.lines[0] || !mv) return null;
+  if (g.in_checkmate()) return 'best';
+  if (!after || before.depth < 12 || after.depth < 12) return null;
+  if (!A.start && k < bookPly()) return 'book';
+  const bestU = before.lines[0].pv[0], u = mv.from + mv.to + (mv.promotion || '');
+  if (u === bestU || u === bestU.slice(0, 4) && !mv.promotion) return 'best';
+  if (!after.lines[0]) return null;
+  const loss = wp(asCp(before.lines[0])) - wp(-asCp(after.lines[0]));
+  const cpl = asCp(before.lines[0]) + asCp(after.lines[0]);  // quanto o lance perdeu, em centésimos de peão
+  return loss < 0.02 ? 'best' : loss < 0.05 ? 'good' : loss < 0.1 ? 'inacc' : loss < 0.2 || cpl < 200 ? 'mist' : 'blun';
+}
+function anTab() {
+  sb = null; sbBusy = false; onSq = null; A.editing = false;
+  $('slotA').appendChild(trainer); trainer.hidden = false;
+  if (typeof ECO === 'undefined' && !document.getElementById('ecoJs')) {
+    const s = document.createElement('script'); s.id = 'ecoJs'; s.src = 'eco.js'; s.onload = () => { if (location.hash.startsWith('#analisar')) anShow(); }; document.head.appendChild(s);
+  }
+  anShow();
+}
+function anShow() {
+  if (A.editing) return anEditor();
+  game = anFen(); flip = A.flipped; sel = null; marks = {}; arrows = [];
+  last = null; if (A.i) { const h = game.history({ verbose: true }); const l = h[h.length - 1]; last = { from: l.from, to: l.to }; }
+  onMove = m => { const r = new Chess(game.fen()).move(m); if (!r) return; A.moves = A.moves.slice(0, A.i).concat(r.san); A.i++; anim = { from: r.from, to: r.to, p: r.color + (r.promotion || r.piece) }; const a = anim; anShow(); };
+  const e = ecoName(game), o = ourOpening(), white = game.turn() === 'w';
+  const over = game.game_over();
+  panel.innerHTML = `<div class="anbar"><div class="evb"><i id="evFill"></i></div><b id="evTxt">…</b><small id="evDep"></small></div>
+    <div class="box anop">${e ? `<span class="eco">${esc(e.eco)}</span><b>${esc(e.name)}</b>` : `<b>${A.start ? 'Posição montada' : A.i ? 'Fora do livro de aberturas' : 'Posição inicial'}</b>`}
+      ${o ? `<a class="btn sm" href="#aberturas/${o.id}">Aula: ${esc(o.name)} ▶</a>` : ''}</div>
+    <div id="anCls"></div>
+    <div class="box anl" id="anLines">${over ? `<b>${game.in_checkmate() ? 'Xeque-mate.' : 'Empate.'}</b>` : '<small>Stockfish pensando…</small>'}</div>
+    <div class="nav4"><button class="btn" id="a0" aria-label="Início">⏮</button><button class="btn" id="aP" aria-label="Voltar">◀</button><button class="btn" id="aN" aria-label="Avançar">▶</button><button class="btn" id="aE" aria-label="Fim">⏭</button></div>
+    <div class="moves cm" id="anMv"></div>
+    <div class="acts"><button class="btn" id="aFl">Virar</button><button class="btn" id="aEd">Montar posição</button><button class="btn" id="aPg">Colar PGN/FEN</button><button class="btn w" id="aAll">Analisar tudo</button><button class="btn" id="aNw">Nova</button></div>
+    <div id="anPaste"></div>
+    <p class="small fair">Use a análise <b>depois</b> da partida. Durante uma partida é trapaça, e o chess.com bane a conta.</p>`;
+  $('a0').onclick = () => { A.i = 0; anShow(); }; $('aP').onclick = () => { if (A.i) { A.i--; anShow(); } };
+  $('aN').onclick = () => { if (A.i < A.moves.length) { const g = anFen(), r = g.move(A.moves[A.i]); anim = { from: r.from, to: r.to, p: r.color + (r.promotion || r.piece) }; A.i++; anShow(); } };
+  $('aE').onclick = () => { A.i = A.moves.length; anShow(); };
+  $('aFl').onclick = () => { A.flipped = !A.flipped; anShow(); };
+  $('aEd').onclick = () => { sfStopLive(); A.editing = true; A.edit = new Chess(game.fen()); A.turn = game.turn(); anShow(); };
+  $('aNw').onclick = () => { A.start = null; A.moves = []; A.i = 0; anShow(); };
+  $('aPg').onclick = anPaste; $('aAll').onclick = anAll;
+  anMoves(); draw();
+  const fen = game.fen();
+  if (over) { sfStopLive(); setEval(game.in_checkmate() ? { mate: 0, cp: null, winner: game.turn() === 'w' ? 'b' : 'w' } : { cp: 0, mate: null }, white); return; }
+  const c = A.cache[fen]; if (c) anRender(c, white);
+  if (!c || c.depth < AN_DEPTH) sfLive(fen, r => {
+    if (!r || game.fen() !== fen) return;
+    const prev = A.cache[fen];
+    if (r.lines[0] && (!prev || r.lines[0].depth >= prev.depth || r.done)) A.cache[fen] = { depth: Math.max(r.lines[0].depth, prev ? prev.depth : 0), lines: r.lines.slice() };
+    anRender(A.cache[fen] || r, white, r.done);
+  });
+}
+function setEval(l, white) {
+  let p, txt;
+  if (l.winner) { p = l.winner === 'w' ? 100 : 0; txt = l.winner === 'w' ? '1-0' : '0-1'; }
+  else { const w = white ? asCp(l) : -asCp(l); p = 100 * wp(w); txt = fmtEv(l, white); }
+  $('evFill').style.width = p + '%'; $('evTxt').textContent = txt;
+}
+function anRender(c, white, done) {
+  if (!c.lines || !c.lines[0] || !$('anLines')) return;
+  setEval(c.lines[0], white);
+  $('evDep').textContent = done || c.depth >= AN_DEPTH ? `profundidade ${c.depth}` : `pensando… profundidade ${c.depth}`;
+  const g0 = game.fen();
+  $('anLines').innerHTML = c.lines.filter(Boolean).map((l, k) => {
+    const g = new Chess(g0), sans = [];
+    for (const u of l.pv.slice(0, 8)) { const r = g.move(uci(u)); if (!r) break; sans.push(r.san); }
+    const n0 = +g0.split(' ')[5], b0 = g0.split(' ')[1] === 'b';
+    const txt = sans.map((s, j) => { const ply = j + (b0 ? 1 : 0), n = n0 + Math.floor(ply / 2); return ply % 2 === 0 ? `${n}. ${s}` : j === 0 ? `${n}... ${s}` : s; }).join(' ');
+    return `<button class="anr" data-u="${l.pv[0]}"><b class="${(white ? asCp(l) : -asCp(l)) >= 0 ? 'pw' : 'pb'}">${fmtEv(l, white)}</b><span>${esc(txt)}</span></button>`;
+  }).join('');
+  $('anLines').querySelectorAll('.anr').forEach(b => b.onclick = () => onMove(uci(b.dataset.u)));
+  const u = c.lines[0].pv[0]; arrows = [[u.slice(0, 2), u.slice(2, 4), 'var(--good)']]; drawArrows();
+  // como foi o último lance
+  if (A.i) {
+    const k = A.i - 1, cl = classify(k);
+    if (cl) {
+      const [nm, sy, cs] = CLS[cl]; const g = new Chess(A.start || undefined); for (let j = 0; j < k; j++) g.move(A.moves[j]);
+      const bef = A.cache[g.fen()]; let bestSan = '';
+      if (bef && ['inacc', 'mist', 'blun'].includes(cl)) { const r = new Chess(g.fen()).move(uci(bef.lines[0].pv[0])); if (r) bestSan = r.san; }
+      $('anCls').innerHTML = `<div class="box ancl c-${cs}"><span class="sy">${sy}</span><div><b>${esc(A.moves[k])}: ${nm}</b>${bestSan ? `<small>O melhor era <b>${esc(bestSan)}</b>.</small>` : ''}</div></div>`;
+    } else $('anCls').innerHTML = '';
+  }
+  anMoves();
+}
+function anMoves() {
+  const b0 = A.start && A.start.split(' ')[1] === 'b', n0 = A.start ? +A.start.split(' ')[5] : 1;
+  $('anMv').innerHTML = A.moves.length ? A.moves.map((m, k) => {
+    const ply = k + (b0 ? 1 : 0), n = n0 + Math.floor(ply / 2), cl = classify(k), s = cl && cl !== 'best' && cl !== 'good' && cl !== 'book' ? CLS[cl] : null;
+    return (ply % 2 === 0 ? `${n}. ` : k === 0 ? `${n}... ` : '') + `<button class="pl ${k === A.i - 1 ? 'on' : ''} ${s ? 'c-' + s[2] : ''}" data-k="${k + 1}">${esc(m)}${s ? s[1] : ''}</button>`;
+  }).join(' ') : '<span class="small">Mexa as peças dos dois lados, cole uma partida ou monte uma posição.</span>';
+  $('anMv').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { A.i = +b.dataset.k; anShow(); });
+}
+function anPaste() {
+  const box = $('anPaste');
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="box"><p class="small" style="margin:0 0 6px">No chess.com: abra a partida, toque em <b>Compartilhar → PGN</b> (ou FEN) e cole aqui.</p>
+    <textarea id="anTx" rows="5" placeholder="1. e4 e5 2. Nf3 Nc6 3. c3 …"></textarea><div class="acts"><button class="btn p" id="anLoad">Carregar</button></div><p class="small" id="anErr"></p></div>`;
+  $('anLoad').onclick = () => {
+    const t = $('anTx').value.trim(); if (!t) return;
+    const f = new Chess();
+    if (t.split('/').length === 8 && f.load(t)) { A.start = f.fen(); A.moves = []; A.i = 0; return anShow(); }
+    const g = new Chess(), fm = t.match(/\[FEN "([^"]+)"\]/);
+    if (fm && !g.load(fm[1])) return $('anErr').textContent = 'Não consegui ler o FEN da partida.';
+    const body = t.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/\$\d+/g, ' ');
+    const toks = body.split(/\s+/).filter(x => x && !/^\d+\.+$/.test(x) && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(x)).map(x => x.replace(/^\d+\.+/, ''));
+    const start = g.fen(), ms = [];
+    for (const x of toks) { const r = g.move(x.replace(/[?!]+$/, ''), { sloppy: true }); if (!r) return $('anErr').textContent = `Não entendi o lance "${x}".`; ms.push(r.san); }
+    if (!ms.length) return $('anErr').textContent = 'Não achei lances nem FEN.';
+    A.start = fm ? start : null; A.moves = ms; A.i = ms.length; anShow();
+  };
+}
+let anAllRun = false;
+async function anAll() {
+  if (anAllRun || !A.moves.length) return;
+  anAllRun = true; sfStopLive();
+  const g = new Chess(A.start || undefined), fens = [g.fen()];
+  A.moves.forEach(m => { g.move(m); fens.push(g.fen()); });
+  const btn = $('aAll');
+  for (let k = 0; k < fens.length; k++) {
+    if (!location.hash.startsWith('#analisar')) break;
+    if (btn && btn.isConnected) btn.textContent = `Analisando ${k + 1}/${fens.length}`;
+    if (A.cache[fens[k]] && A.cache[fens[k]].depth >= 14) continue;
+    if (new Chess(fens[k]).game_over()) continue;
+    const r = await sfGo(fens[k], 14);
+    if (r && (!A.cache[fens[k]] || A.cache[fens[k]].depth < 14)) A.cache[fens[k]] = { depth: 14, lines: [{ depth: 14, cp: r.mate === null ? r.cp : null, mate: r.mate, pv: r.pv }] };
+  }
+  anAllRun = false;
+  if (location.hash.startsWith('#analisar')) anShow();
+}
+// montar posição
+function anEditor() {
+  onMove = null; game = A.edit; flip = A.flipped; marks = {}; arrows = []; last = null; sel = null;
+  onSq = sq => { const p = A.pal; if (p === 'x') game.remove(sq); else { const cur = game.get(sq); if (cur && cur.color === p[0] && cur.type === p[1]) game.remove(sq); else game.put({ color: p[0], type: p[1] }, sq); } draw(); };
+  const pal = ['wk', 'wq', 'wr', 'wb', 'wn', 'wp', 'bk', 'bq', 'br', 'bb', 'bn', 'bp'];
+  panel.innerHTML = `<div class="box"><b>Montar posição</b><p class="small" style="margin:4px 0 8px">Escolha uma peça e toque nas casas. Tocar de novo na mesma peça tira ela.</p>
+    <div class="pal">${pal.map(p => `<button data-p="${p}" aria-pressed="${A.pal === p}"><img src="${PIECES[p]}" alt=""></button>`).join('')}<button data-p="x" aria-pressed="${A.pal === 'x'}" class="er">Apagar</button></div>
+    <div class="seg sm" id="edT">${segHtml([['w', 'Vez das brancas'], ['b', 'Vez das pretas']], A.turn, 't')}</div></div>
+    <div class="acts"><button class="btn" id="edC">Limpar</button><button class="btn" id="edI">Inicial</button><button class="btn" id="edF">Virar</button><button class="btn p" id="edOk">Pronto ✓</button></div><p class="small" id="edErr"></p>`;
+  panel.querySelectorAll('.pal [data-p]').forEach(b => b.onclick = () => { A.pal = b.dataset.p; panel.querySelectorAll('.pal [data-p]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  panel.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { A.turn = b.dataset.t; panel.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $('edC').onclick = () => { game.clear(); draw(); };
+  $('edI').onclick = () => { A.edit = game = new Chess(); draw(); };
+  $('edF').onclick = () => { A.flipped = flip = !flip; draw(); };
+  $('edOk').onclick = () => {
+    const board = game.fen().split(' ')[0], cnt = c => (board.match(new RegExp(c, 'g')) || []).length;
+    const err = m => $('edErr').textContent = m;
+    if (cnt('K') !== 1 || cnt('k') !== 1) return err('Precisa ter exatamente um rei de cada cor.');
+    const rows = board.split('/'); if (/[pP]/.test(rows[0] + rows[7])) return err('Peão não pode ficar na primeira nem na última fileira.');
+    let cs = ''; const at = (s, p) => { const q = game.get(s); return q && q.color + q.type === p; };
+    if (at('e1', 'wk')) { if (at('h1', 'wr')) cs += 'K'; if (at('a1', 'wr')) cs += 'Q'; }
+    if (at('e8', 'bk')) { if (at('h8', 'br')) cs += 'k'; if (at('a8', 'br')) cs += 'q'; }
+    const fen = `${board} ${A.turn} ${cs || '-'} - 0 1`, t = new Chess();
+    if (!t.load(fen)) return err('Essa posição não é válida.');
+    const o = new Chess(`${board} ${A.turn === 'w' ? 'b' : 'w'} - - 0 1`); if (o.in_check()) return err('O rei de quem não tem a vez está em xeque. Troque de quem é a vez.');
+    A.start = fen; A.moves = []; A.i = 0; A.editing = false; onSq = null; anShow();
+  };
+  draw();
+}
+
 // ---------- abas ----------
 const trainer = $('trainer');
 function route() {
   let [t, sub] = location.hash.slice(1).split('/'); if (!$('tab-' + t)) t = 'inicio';
   document.querySelectorAll('section.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + t));
   document.querySelectorAll('#nav a').forEach(a => a.dataset.t === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  sb = null; sbBusy = false; clearTimeout(timer); scrollTo(0, 0);
+  sb = null; sbBusy = false; onSq = null; clearTimeout(timer); scrollTo(0, 0);
+  if (t !== 'analisar') sfStopLive();
+  if (t === 'analisar') return anTab();
   if (t === 'aberturas') { if (sub === 'revisao') startReview(); else if (sub && opById[sub]) opView(sub); else libView(); return; }
   if (t === 'erros') { $('slotE').appendChild(trainer); trainer.hidden = false; return errosTab(); }
   if (t === 'finais') { $('slotF').appendChild(trainer); trainer.hidden = false; return finaisTab(); }
