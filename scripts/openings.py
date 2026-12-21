@@ -24,6 +24,7 @@ OPENINGS = [
  ('vcar', 'w', '1.e4 outros', 'Contra a Caro-Kann', 'Avanço: 2.d4 e 3.e5', 'e4 c6', 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2', ''),
  ('vfra', 'w', '1.e4 outros', 'Contra a Francesa', 'Avanço: 3.e5', 'e4 e6', 'e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3', ''),
  ('vsic', 'w', '1.e4 outros', 'Contra a Siciliana', 'Aberta: Nf3 e d4', 'e4 c5', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3', ''),
+ ('alie', 'w', '1.e4 outros', 'Gambito Alien', 'Do Witty Alien: 5.Ng5 na Caro-Kann', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5', 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Bc4+', ''),
  ('vale', 'w', '1.e4 outros', 'Contra a Alekhine', '1…Nf6: empurre o cavalo', 'e4 Nf6', 'e4 Nf6 e5 Nd5 d4 d6 Nf3', ''),
  ('vpir', 'w', '1.e4 outros', 'Contra a Pirc / Moderna', '1…d6 ou 1…g6: centro grande', 'e4 d6', 'e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2', ''),
  ('lond', 'w', '1.d4', 'Sistema London', 'Bf4, e3, Nf3, c3, Bd3: sempre igual', 'd4', 'd4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6 Nbd2 Bd6 Bd3',
@@ -37,13 +38,19 @@ OPENINGS = [
  ('e5pr', 'b', 'Contra 1.e4', '1…e5 (jogo aberto)', 'Contra Italiana, Escocesa, Espanhola…', 'e4 e5', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6', ''),
  ('d4d5', 'b', 'Contra 1.d4', '1.d4 d5', 'Colle, Nf3 e sistemas', 'd4 d5', 'd4 d5 Nf3 Nf6 e3 e6 Bd3 c5 c3 Nc6', ''),
  ('gdr', 'b', 'Contra 1.d4', 'Gambito da Dama Recusado', '2.c4 e6: a mesma ideia da Francesa', 'd4 d5 c4 e6', 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O', ''),
- ('albi', 'b', 'Contra 1.d4', 'Contragambito Albin', '2.c4 e5!? para atacar', 'd4 d5 c4 e5', 'd4 d5 c4 e5 dxe5 d4 Nf3 Nc6 g3', ''),
  ('vlon', 'b', 'Contra 1.d4', 'Contra o London', '2.Bf4: …c5 e …Qb6', 'd4 d5 Bf4', 'd4 d5 Bf4 Nf6 e3 e6 Nf3 c5 c3 Nc6', ''),
  ('hola', 'b', 'Contra 1.d4', 'Holandesa', '1…f5: ataque no lado do rei', 'd4 f5', 'd4 f5 g3 Nf6 Bg2 e6 Nf3 Be7 O-O O-O', ''),
  ('indr', 'b', 'Contra 1.d4', 'Índia do Rei', '…Nf6, …g6, …Bg7 e …O-O', 'd4 Nf6 c4 g6', 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O', ''),
  ('ingl', 'b', 'Outras', 'Contra a Inglesa', '1.c4: volte para …e6 e …d5', 'c4', 'c4 e6 Nc3 d5 d4 Nf6 Nf3 Be7', ''),
 ]
 
+# linhas de livro extras: o que a abertura quer jogar mesmo que o Stockfish prefira outra coisa
+EXTRA = {
+ 'alie': [('e4 c6 d4 d5 Nc3 dxe4 Nxe4 Nf6 Ng5 h6 Nxf7 Kxf7 Bc4+',
+           {8: 'O lance do Gambito Alien: o cavalo vai para g5 de olho em f7, o ponto fraco das pretas.',
+            10: 'O sacrifício! Você dá o cavalo para tirar o rei preto de casa. Ele fica exposto no meio do tabuleiro.',
+            12: 'Xeque, e o bispo mira o rei. Agora traga a dama (Qe2/Qf3) e o outro cavalo (Nf3) para atacar.'})],
+}
 MAX_MY = 7          # quantos lances seus depois da abertura, no máximo
 MIN_P = 0.03        # ramos mais raros que isso param
 MAX_NODES = 90
@@ -127,6 +134,16 @@ def build(op):
                 book.setdefault(k4(b), s)
                 if str(i) in l['notes']: notes[(k4(b), s)] = l['notes'][str(i)]
             b.push_san(s)
+    xopp = {}
+    for xl, xn in EXTRA.get(oid, []):
+        b = chess.Board()
+        for i, s in enumerate(xl.split()):
+            if b.turn == me:
+                book[k4(b)] = s
+                if i in xn: notes[(k4(b), s)] = xn[i]
+            else:
+                xopp.setdefault(k4(b), []).append(s)
+            b.push_san(s)
     eng = chess.engine.SimpleEngine.popen_uci(SF); eng.configure({'Threads': 1, 'Hash': 64})
     lim = chess.engine.Limit(depth=14)
     root = chess.Board()
@@ -174,6 +191,8 @@ def build(op):
                 for i, x in zip(inf, sc):
                     s = b.san(i['pv'][0])
                     if x >= sc[0] - 80 and s not in [c[0] for c in ch] and len(ch) < 4: ch.append([s, 0])
+            for s in xopp.get(k, []):
+                if s not in [c[0] for c in ch]: ch.append([s, 0])
             m = mine.get(k, {})
             h = [[s, sum(v), round(100 * (v[0] + .5 * v[1]) / sum(v))] for s, v in sorted(m.items(), key=lambda x: -sum(x[1]))[:5]]
             N = {'c': ch, 'b': bs, 'n': tot}
@@ -230,6 +249,7 @@ if __name__ == '__main__':
     except Exception:
         pass
     old.update(trees)
+    old = {k: v for k, v in old.items() if k in {o[0] for o in OPENINGS}}
     opz = {p['url']: byurl.get(p['url']) for p in puz if byurl.get(p['url'])}
     with open('app/openings.js', 'w') as f:
         f.write('const OPEN=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
