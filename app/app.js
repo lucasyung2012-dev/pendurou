@@ -767,13 +767,25 @@ function finaisTab() {
 
 
 // ---------- início ----------
-const R_NOW = RATING[RATING.length - 1], R_MAX = RATING.reduce((a, b) => b[1] > a[1] ? b : a);
+// duas fontes de rating: chess.com (rating.js, gerado pelo pipeline) e Lichess (buscado ao vivo)
+const LIKEY = 'pendurou-lichess', LIUSER = 'LucasYung12';
+let LI = []; try { LI = JSON.parse(localStorage.getItem(LIKEY) || '[]'); } catch (e) {}
+let RT, R_NOW, R_MAX;
+const src = () => save.src || 'li';
+function setSeries() {
+  RT = src() === 'li' ? LI : RATING;
+  if (!RT.length) { R_NOW = R_MAX = null; return; }
+  R_NOW = RT[RT.length - 1]; R_MAX = RT.reduce((a, b) => b[1] > a[1] ? b : a);
+}
+setSeries();
 const dfmt = (t, y) => { const d = new Date(t * 1000); return d.toLocaleDateString('pt-BR', y ? { day: '2-digit', month: '2-digit', year: '2-digit' } : { day: '2-digit', month: '2-digit' }); };
 let rRange = 90;
 function chart() {
-  const box = $('chart'); if (!box || !box.clientWidth) return;
+  const box = $('chart'); if (!box || !box.clientWidth || !R_NOW) return;
   const t1 = R_NOW[0], from = rRange ? t1 - rRange * 86400 : 0;
-  let pts = RATING.filter(p => p[0] >= from); if (pts.length < 2) pts = RATING.slice(-2);
+  let pts = RT.filter(p => p[0] >= from); if (pts.length < 2) pts = RT.slice(-2); if (!pts.length) { box.innerHTML = ''; $('rStats').innerHTML = ''; return; }
+  // no Lichess, o gráfico começa no 1500 inicial
+  if (src() === 'li' && pts[0] === RT[0]) pts = [[RT[0][0] - 900, 1500, null], ...pts];
   const W = box.clientWidth, H = 210, pl = 38, pr = 14, pt = 18, pb = 26;
   const t0 = pts[0][0], lo0 = Math.min(...pts.map(p => p[1])), hi0 = Math.max(...pts.map(p => p[1]));
   const span = Math.max(40, hi0 - lo0), step = span > 400 ? 200 : span > 160 ? 100 : 50;
@@ -785,7 +797,7 @@ function chart() {
   for (let i = 0; i < nT; i++) { const t = t0 + (t1 - t0) * i / (nT - 1); g += `<text x="${X(t)}" y="${H - 6}" class="ax" text-anchor="${i === 0 ? 'start' : i === nT - 1 ? 'end' : 'middle'}">${dfmt(t, rRange === 0 || rRange > 200)}</text>`; }
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
   const area = `${line}L${X(pts[pts.length - 1][0]).toFixed(1)},${H - pb}L${X(pts[0][0]).toFixed(1)},${H - pb}Z`;
-  const top = pts.reduce((a, b) => b[1] > a[1] ? b : a), lx = X(top[0]);
+  const top = pts.filter(p => p[2]).reduce((a, b) => b[1] > a[1] ? b : a, R_NOW), lx = X(top[0]);
   const lab = (x, y, txt, cls) => `<text x="${Math.min(Math.max(x, pl + 30), W - pr - 30)}" y="${y}" text-anchor="middle" class="${cls}">${txt}</text>`;
   box.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Seu rating nas partidas rápidas">
     <defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>
@@ -799,35 +811,50 @@ function chart() {
   const show = e => {
     const p = near(e), x = X(p[0]), y = Y(p[1]);
     cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.style.display = ''; cd.setAttribute('cx', x); cd.setAttribute('cy', y); cd.style.display = '';
-    tip.hidden = false; tip.innerHTML = `<b>${p[1]}</b> · ${dfmt(p[0], true)}<br><span>${{ w: 'vitória', l: 'derrota', d: 'empate' }[p[2]]}</span>`;
+    tip.hidden = false; tip.innerHTML = `<b>${p[1]}</b> · ${dfmt(p[0], true)}<br><span>${{ w: 'vitória', l: 'derrota', d: 'empate' }[p[2]] || 'início'}</span>`;
     tip.style.left = Math.min(Math.max(x - 60, 0), W - 124) + 'px'; tip.style.top = Math.max(y - 62, 0) + 'px';
   };
   const hide = () => { tip.hidden = true; cx.style.display = 'none'; cd.style.display = 'none'; };
   hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
   // números do período
-  const first = pts[0][1], d = R_NOW[1] - first, rs = pts.reduce((a, p) => (a[p[2]]++, a), { w: 0, l: 0, d: 0 });
+  const first = pts[0][1], d = R_NOW[1] - first, real = pts.filter(p => p[2]), rs = real.reduce((a, p) => (a[p[2]]++, a), { w: 0, l: 0, d: 0 });
   $('rStats').innerHTML = `<div><b>${R_NOW[1]}</b><span>hoje</span></div>
     <div><b style="color:${d >= 0 ? 'var(--good)' : 'var(--bad)'}">${d >= 0 ? '+' : ''}${d}</b><span>no período</span></div>
     <div><b>${R_MAX[1]}</b><span>recorde · ${dfmt(R_MAX[0], true)}</span></div>
-    <div><b>${rs.w}<i>V</i> ${rs.l}<i>D</i></b><span>${pts.length} partidas</span></div>`;
+    <div><b>${rs.w}<i>V</i> ${rs.l}<i>D</i></b><span>${real.length} partida${real.length === 1 ? '' : 's'}</span></div>`;
 }
 let liveR = null;
 function inicio() {
-  const now = liveR || R_NOW[1], best = Math.max(R_MAX[1], liveR || 0);
-  $('hR').textContent = now; $('rPill').textContent = now;
-  // variação nas últimas 2 semanas
-  const t14 = Date.now() / 1000 - 14 * 86400, old = (RATING.find(p => p[0] >= t14) || R_NOW)[1], d = now - old;
-  $('hD').textContent = `${d >= 0 ? '▲ +' : '▼ '}${d} em 2 semanas`; $('hD').className = d >= 0 ? 'up' : 'dn';
-  // mini gráfico dos últimos 40 jogos
-  const pts = RATING.slice(-40).map(p => p[1]); if (liveR && liveR !== pts[pts.length - 1]) pts.push(liveR);
-  const lo = Math.min(...pts) - 5, hi = Math.max(...pts) + 5, X = i => i / (pts.length - 1) * 120, Y = r => 40 - (r - lo) / (hi - lo) * 36;
-  const dl = pts.map((r, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(r).toFixed(1)}`).join('');
-  $('spark').innerHTML = `<defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6b4a" stop-opacity=".45"/><stop offset="1" stop-color="#ff6b4a" stop-opacity="0"/></linearGradient></defs><path class="a" d="${dl}L120 44L0 44Z"/><path class="l" d="${dl}"/>`;
-  // meta: voltar ao recorde
-  const lo0 = Math.min(...RATING.slice(-60).map(p => p[1])), need = best - now;
-  $('gTxt').textContent = need > 0 ? `faltam ${need} para ${best}` : `recorde! ${now}`;
-  requestAnimationFrame(() => $('gFill').style.width = Math.max(4, Math.min(100, 100 * (now - lo0) / Math.max(1, best - lo0))) + '%');
+  const li = src() === 'li';
+  $('hSrc').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.s === src()); b.onclick = () => { save.src = b.dataset.s; store(); setSeries(); inicio(); }; });
+  $('hLab').textContent = li ? 'Seu rating · rápidas · Lichess' : 'Seu rating · rápidas · chess.com';
+  $('chNote').textContent = li ? 'Partidas rápidas valendo rating no Lichess. No Lichess todo mundo começa com 1500, então os números são diferentes do chess.com.' : 'Partidas rápidas valendo rating no chess.com, desde maio de 2025. Toque no gráfico para ver cada partida.';
+  const live = li ? null : liveR;
+  if (!R_NOW) {
+    $('hR').innerHTML = `<span class="none">Jogue uma partida de Rápida no Lichess (${LIUSER})</span>`; $('hD').textContent = ''; $('spark').innerHTML = '';
+    $('gTxt').textContent = ''; $('gFill').style.width = '0'; $('rPill').textContent = '–';
+  } else {
+    const now = live || R_NOW[1], best = Math.max(R_MAX[1], live || 0);
+    $('hR').textContent = now; $('rPill').textContent = now;
+    // variação nas últimas 2 semanas
+    const t14 = Date.now() / 1000 - 14 * 86400, first = RT.find(p => p[0] >= t14) || R_NOW;
+    const old = li && first === RT[0] ? 1500 : first[1], d = now - old;
+    $('hD').textContent = `${d >= 0 ? '▲ +' : '▼ '}${d} em 2 semanas`; $('hD').className = d >= 0 ? 'up' : 'dn';
+    // mini gráfico dos últimos 40 jogos
+    const pts = RT.slice(-40).map(p => p[1]); if (live && live !== pts[pts.length - 1]) pts.push(live);
+    if (li && RT.length < 40) pts.unshift(1500);
+    if (pts.length < 2) pts.unshift(pts[0]);
+    const lo = Math.min(...pts) - 5, hi = Math.max(...pts) + 5, X = i => i / (pts.length - 1) * 120, Y = r => 40 - (r - lo) / (hi - lo) * 36;
+    const dl = pts.map((r, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(r).toFixed(1)}`).join('');
+    $('spark').innerHTML = `<defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6b4a" stop-opacity=".45"/><stop offset="1" stop-color="#ff6b4a" stop-opacity="0"/></linearGradient></defs><path class="a" d="${dl}L120 44L0 44Z"/><path class="l" d="${dl}"/>`;
+    // meta: no chess.com, voltar ao recorde; no Lichess, chegar a 1500 (onde todo mundo começa)
+    const goal = li ? Math.max(1500, best) : best, lo0 = Math.min(...RT.slice(-60).map(p => p[1]), li ? 1500 : 1e9) - (li ? 100 : 0), need = goal - now;
+    $('gLab').textContent = li ? (goal > 1500 ? 'Meta: voltar ao recorde' : 'Meta: chegar a 1500') : 'Meta: voltar ao recorde';
+    $('gTxt').textContent = need > 0 ? `faltam ${need} para ${goal}` : `recorde! ${now}`;
+    requestAnimationFrame(() => $('gFill').style.width = Math.max(4, Math.min(100, 100 * (now - lo0) / Math.max(1, goal - lo0))) + '%');
+  }
   const hc = $('hChart'), cc = $('chartCard');
+  hc.hidden = !R_NOW; if (!R_NOW) cc.hidden = true;
   hc.onclick = () => { cc.hidden = !cc.hidden; hc.setAttribute('aria-expanded', !cc.hidden); if (!cc.hidden) chart(); };
   $('rSeg').innerHTML = segHtml([['30', '1 mês'], ['90', '3 meses'], ['365', '1 ano'], ['0', 'Tudo']], String(rRange), 'r');
   $('rSeg').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { rRange = +b.dataset.r; inicio(); });
@@ -841,10 +868,25 @@ function inicio() {
 // rating de agora, direto do chess.com (se tiver internet)
 fetch('https://api.chess.com/pub/player/lucasyung12/stats').then(r => r.json()).then(d => {
   const r = d && d.chess_rapid && d.chess_rapid.last && d.chess_rapid.last.rating;
-  if (r) { liveR = r; $('rPill').textContent = r; if (document.body.dataset.tab === 'inicio') inicio(); }
+  if (r) { liveR = r; if (src() === 'cc') $('rPill').textContent = r; if (document.body.dataset.tab === 'inicio') inicio(); }
 }).catch(() => {});
+// partidas rápidas do Lichess (a API do Lichess permite ler direto do navegador)
+fetch(`https://lichess.org/api/games/user/${LIUSER}?perfType=rapid&rated=true&max=500&moves=false`, { headers: { Accept: 'application/x-ndjson' } })
+  .then(r => r.ok ? r.text() : Promise.reject(r.status)).then(t => {
+    const me = LIUSER.toLowerCase(), pts = [];
+    for (const ln of t.split('\n')) {
+      if (!ln.trim()) continue;
+      let g; try { g = JSON.parse(ln); } catch (e) { continue; }
+      const c = ((g.players.white.user || {}).id === me) ? 'white' : 'black', p = g.players[c];
+      if (p.rating == null) continue;
+      pts.push([Math.round((g.lastMoveAt || g.createdAt) / 1000), p.rating + (p.ratingDiff || 0), g.winner ? (g.winner === c ? 'w' : 'l') : 'd']);
+    }
+    pts.sort((a, b) => a[0] - b[0]); LI = pts;
+    try { localStorage.setItem(LIKEY, JSON.stringify(pts)); } catch (e) {}
+    setSeries(); if (document.body.dataset.tab === 'inicio') inicio(); else if (src() === 'li' && R_NOW) $('rPill').textContent = R_NOW ? R_NOW[1] : '–';
+  }).catch(() => {});
 addEventListener('resize', () => { if (location.hash.slice(1) === 'inicio' || !location.hash) chart(); });
-$('rPill').textContent = R_NOW[1];
+$('rPill').textContent = R_NOW ? R_NOW[1] : '–';
 $('rPill').parentNode.onclick = () => { location.hash = '#inicio'; };
 
 // ---------- Analisar: qualquer posição, Stockfish forte, nome da abertura ----------
