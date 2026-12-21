@@ -357,9 +357,9 @@ function libView() {
   const fresh = list.filter(o => !opRec(o).n);
   let i = 0; const grid = a => `<div class="opg">${a.map(o => opCard(o, i++)).join('')}</div>`;
   $('libBody').innerHTML =
-    (focus.length ? `<h3 class="sec"><span class="dot r"></span>Foco: onde você mais erra</h3>${grid(focus)}` : '') +
-    (played.length ? `<h3 class="sec"><span class="dot g"></span>Você também joga</h3>${grid(played)}` : '') +
-    (fresh.length ? `<h3 class="sec"><span class="dot b"></span>Para aprender</h3>${grid(fresh)}` : '');
+    (focus.length ? `<h3 class="sec"><span class="sdot r"></span>Foco: onde você mais erra</h3>${grid(focus)}` : '') +
+    (played.length ? `<h3 class="sec"><span class="sdot g"></span>Você também joga</h3>${grid(played)}` : '') +
+    (fresh.length ? `<h3 class="sec"><span class="sdot b"></span>Para aprender</h3>${grid(fresh)}` : '');
 }
 function opView(id) {
   if (!op || op.id !== id) omode = 'learn';
