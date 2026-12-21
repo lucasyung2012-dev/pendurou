@@ -7,14 +7,14 @@ O nome vem do meu erro mais comum: deixar peça **pendurada** (43% dos meus erro
 
 | Aba | O que faz |
 |---|---|
-| **Início** | Diagnóstico: rating, os 4 maiores problemas e resultados por abertura |
-| **Brancas / Pretas** | Repertório de aberturas. O adversário joga o que jogadores de 500–900 de rating jogam de verdade (35 mil partidas) |
+| **Início** | Gráfico do rating, treino do dia, aberturas para focar e os 3 maiores problemas |
+| **Aberturas** | 28 aberturas (Italiana, Ponziani, London, Francesa, Holandesa, Albin…), cada uma com um mini-tabuleiro de ícone. Primeiro as que eu mais erro. Modos: **Aprender** (ramo por ramo: se ele jogar isto, eu jogo aquilo), **Treinar** (ele joga o que jogadores de 500–900 jogam de verdade), **Linhas** e **Erros** |
 | **Erros** | 693 posições das minhas partidas em que eu errei, com explicação curta e setas |
 | **Finais** | 8 finais essenciais (oposição, mates básicos, afogado) |
 
 Em qualquer tabuleiro:
 
-- **E se…?**: jogue qualquer lance e o Stockfish (rodando no navegador) mostra a melhor resposta e o que você perde.
+- **E se…?**: jogue qualquer lance e o Stockfish (rodando no navegador) mostra a melhor resposta e o que você perde. No modo **Eu mexo os dois** você também move as peças do adversário e vê se o lance dele é bom ou um erro, e qual é a sua melhor resposta.
 - **Mostrar perigos**: pinta de vermelho as suas peças que podem ser capturadas de graça, e de verde as dele.
 - **Placar de peças**: "Você está ganhando por um cavalo", em vez de números como +1,3.
 
@@ -35,7 +35,7 @@ python3 -m http.server 8000
 
 ## Como atualizar os dados
 
-Os scripts em `scripts/` geram o `app/data.js`. Precisa de Python 3, `pip install chess` e o Stockfish instalado (`apt install stockfish`). Os dados brutos ficam em `work/`, que não vai para o Git.
+Os scripts em `scripts/` geram `app/data.js`, `app/openings.js` e `app/rating.js`. Precisa de Python 3, `pip install chess` e o Stockfish instalado (`apt install stockfish`). Os dados brutos ficam em `work/`, que não vai para o Git.
 
 ```bash
 scripts/baixar.sh lucasyung12        # 1. baixa as partidas do chess.com
@@ -46,8 +46,9 @@ python3 scripts/explain.py           # 5. escreve a explicação de cada erro
 python3 scripts/rep_lines.py         # 6. valida as linhas do repertório
 python3 scripts/band.py              # 7. baixa partidas de jogadores da mesma faixa
 python3 scripts/bandpos.py           # 8. estatísticas de lances da faixa
-python3 scripts/tree.py              # 9. árvore de aberturas
+python3 scripts/openings.py          # 9. biblioteca de aberturas: gera app/openings.js
 python3 scripts/build.py             # 10. gera app/data.js
+python3 scripts/rating.py            # 11. curva do rating: gera app/rating.js
 ```
 
 O `build.py` também usa as imagens das peças do pacote npm `chessground` (`npm pack chessground@9.1.1` e extrair em `work/npm/`).
