@@ -861,8 +861,9 @@ function ourOpening() {
 function classify(k) {  // lance k (0 = primeiro), usando a análise de antes e de depois
   const g = new Chess(A.start || undefined); for (let j = 0; j < k; j++) g.move(A.moves[j]);
   const before = A.cache[g.fen()], mv = g.move(A.moves[k]), after = A.cache[g.fen()];
-  if (!before || !after || !before.lines[0] || !mv) return null;
+  if (!before || !before.lines[0] || !mv) return null;
   if (g.in_checkmate()) return 'best';
+  if (!after || before.depth < 14 || after.depth < 14) return null;
   const e = ecoName(g); if (e && e.book && !A.start) return 'book';
   const bestU = before.lines[0].pv[0], u = mv.from + mv.to + (mv.promotion || '');
   if (u === bestU || u === bestU.slice(0, 4) && !mv.promotion) return 'best';
