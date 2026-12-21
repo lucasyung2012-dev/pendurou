@@ -189,7 +189,7 @@ function sfGo(fen, depth, only) {
       const info = { cp: 0, mate: null, pv: [] };
       w.onmessage = e => {
         const d = String(e.data);
-        if (d.startsWith('info') && d.includes(' pv ')) {
+        if (d.startsWith('info') && d.includes(' pv ') && !/lowerbound|upperbound/.test(d)) {
           const m = d.match(/score (cp|mate) (-?\d+)/);
           if (m) { if (m[1] === 'cp') { info.cp = +m[2]; info.mate = null; } else info.mate = +m[2]; }
           info.pv = d.split(' pv ')[1].trim().split(' ');
@@ -843,13 +843,24 @@ const fmtEv = (l, white) => {  // texto da avaliação do ponto de vista das bra
 };
 const CLS = { best: ['Melhor lance', '★', 'b'], good: ['Bom lance', '✓', 'g'], inacc: ['Imprecisão', '?!', 'i'], mist: ['Erro', '?', 'm'], blun: ['Erro grave', '??', 'x'], book: ['Lance de teoria', '📖', 'k'] };
 let A = { start: null, moves: [], i: 0, cache: {}, editing: false, pal: 'wq', turn: 'w', full: null, flipped: false };
-const anFen = () => { const g = new Chess(A.start || undefined); for (let k = 0; k < A.i; k++) g.move(A.moves[k]); return g; };
+// a partida é calculada uma vez só por mudança (antes era recalculada a cada linha do Stockfish, e travava)
+let HC = { key: null };
+function anHist() {
+  const key = (A.start || '') + '|' + A.moves.join(' ');
+  if (HC.key === key) return HC;
+  const g = new Chess(A.start || undefined), fens = [g.fen()], vb = [];
+  for (const m of A.moves) { const r = g.move(m); if (!r) break; vb.push(r); fens.push(g.fen()); }
+  let book = 0;
+  if (!A.start && typeof ECO !== 'undefined') fens.forEach((f, k) => { if (k && ECO[fenKey(f)]) book = k; });
+  HC = { key, fens, vb, book, cls: {} };
+  return HC;
+}
+const anFen = () => new Chess(anHist().fens[A.i]);
 const fenKey = f => f.split(' ').slice(0, 3).join(' ');
-function ecoName(g) {
+function ecoName() {
   if (typeof ECO === 'undefined') return null;
-  const h = g.history(), t = new Chess(A.start || undefined), seq = [fenKey(t.fen())];
-  h.forEach(m => { t.move(m); seq.push(fenKey(t.fen())); });
-  for (let k = seq.length - 1; k >= 0; k--) if (ECO[seq[k]]) return { eco: ECO[seq[k]][0], name: ECO[seq[k]][1], book: k === seq.length - 1 };
+  const f = anHist().fens;
+  for (let k = A.i; k >= 0; k--) { const e = ECO[fenKey(f[k])]; if (e) return { eco: e[0], name: e[1], book: k === A.i }; }
   return null;
 }
 function ourOpening() {
@@ -859,19 +870,17 @@ function ourOpening() {
   return best;
 }
 window.__an = () => A;
-function bookPly() {  // até onde a partida segue a teoria (a última posição com nome de abertura)
-  if (typeof ECO === 'undefined') return 0;
-  const t = new Chess(); let n = 0;
-  A.moves.forEach((m, k) => { t.move(m); if (ECO[fenKey(t.fen())]) n = k + 1; });
-  return n;
-}
 function classify(k) {  // lance k (0 = primeiro), usando a análise de antes e de depois
-  const g = new Chess(A.start || undefined); for (let j = 0; j < k; j++) g.move(A.moves[j]);
-  const before = A.cache[g.fen()], mv = g.move(A.moves[k]), after = A.cache[g.fen()];
+  const H = anHist(), before = A.cache[H.fens[k]], after = A.cache[H.fens[k + 1]], mv = H.vb[k];
   if (!before || !before.lines[0] || !mv) return null;
-  if (g.in_checkmate()) return 'best';
+  const ck = k + ':' + before.depth + ':' + (after ? after.depth : -1);
+  if (ck in H.cls) return H.cls[ck];
+  return H.cls[ck] = classify0(k, before, after, mv, H);
+}
+function classify0(k, before, after, mv, H) {
+  if (mv.san.endsWith('#')) return 'best';
   if (!after || before.depth < 12 || after.depth < 12) return null;
-  if (!A.start && k < bookPly()) return 'book';
+  if (!A.start && k < H.book) return 'book';
   const bestU = before.lines[0].pv[0], u = mv.from + mv.to + (mv.promotion || '');
   if (u === bestU || u === bestU.slice(0, 4) && !mv.promotion) return 'best';
   if (!after.lines[0]) return null;
@@ -890,9 +899,9 @@ function anTab() {
 function anShow() {
   if (A.editing) return anEditor();
   game = anFen(); flip = A.flipped; sel = null; marks = {}; arrows = [];
-  last = null; if (A.i) { const h = game.history({ verbose: true }); const l = h[h.length - 1]; last = { from: l.from, to: l.to }; }
+  last = null; if (A.i) { const l = anHist().vb[A.i - 1]; last = { from: l.from, to: l.to }; }
   onMove = m => { const r = new Chess(game.fen()).move(m); if (!r) return; A.moves = A.moves.slice(0, A.i).concat(r.san); A.i++; anim = { from: r.from, to: r.to, p: r.color + (r.promotion || r.piece) }; const a = anim; anShow(); };
-  const e = ecoName(game), o = ourOpening(), white = game.turn() === 'w';
+  const e = ecoName(), o = ourOpening(), white = game.turn() === 'w';
   const over = game.game_over();
   panel.innerHTML = `<div class="anbar"><div class="evb"><i id="evFill"></i></div><b id="evTxt">…</b><small id="evDep"></small></div>
     <div class="box anop">${e ? `<span class="eco">${esc(e.eco)}</span><b>${esc(e.name)}</b>` : `<b>${A.start ? 'Posição montada' : A.i ? 'Fora do livro de aberturas' : 'Posição inicial'}</b>`}
@@ -905,7 +914,7 @@ function anShow() {
     <div id="anPaste"></div>
     <p class="small fair">Use a análise <b>depois</b> da partida. Durante uma partida é trapaça, e o chess.com bane a conta.</p>`;
   $('a0').onclick = () => { A.i = 0; anShow(); }; $('aP').onclick = () => { if (A.i) { A.i--; anShow(); } };
-  $('aN').onclick = () => { if (A.i < A.moves.length) { const g = anFen(), r = g.move(A.moves[A.i]); anim = { from: r.from, to: r.to, p: r.color + (r.promotion || r.piece) }; A.i++; anShow(); } };
+  $('aN').onclick = () => { if (A.i < A.moves.length) { const r = anHist().vb[A.i]; anim = { from: r.from, to: r.to, p: r.color + (r.promotion || r.piece) }; A.i++; anShow(); } };
   $('aE').onclick = () => { A.i = A.moves.length; anShow(); };
   $('aFl').onclick = () => { A.flipped = !A.flipped; anShow(); };
   $('aEd').onclick = () => { sfStopLive(); A.editing = true; A.edit = new Chess(game.fen()); A.turn = game.turn(); anShow(); };
@@ -919,8 +928,14 @@ function anShow() {
     if (!r || game.fen() !== fen) return;
     const prev = A.cache[fen];
     if (r.lines[0] && (!prev || r.lines[0].depth >= prev.depth || r.done)) A.cache[fen] = { depth: Math.max(r.lines[0].depth, prev ? prev.depth : 0), lines: r.lines.slice() };
-    anRender(A.cache[fen] || r, white, r.done);
+    anThrottle(() => anRender(A.cache[fen] || r, white, r.done), r.done);
   });
+}
+let anT = 0, anPend = null;
+function anThrottle(fn, now) {  // no máximo 4 atualizações por segundo
+  anPend = fn; const t = performance.now();
+  if (now || t - anT > 250) { anT = t; const f = anPend; anPend = null; f(); }
+  else if (!anThrottle.tm) anThrottle.tm = setTimeout(() => { anThrottle.tm = null; anT = performance.now(); if (anPend) { const f = anPend; anPend = null; f(); } }, 260);
 }
 function setEval(l, white) {
   let p, txt;
@@ -946,9 +961,9 @@ function anRender(c, white, done) {
   if (A.i) {
     const k = A.i - 1, cl = classify(k);
     if (cl) {
-      const [nm, sy, cs] = CLS[cl]; const g = new Chess(A.start || undefined); for (let j = 0; j < k; j++) g.move(A.moves[j]);
-      const bef = A.cache[g.fen()]; let bestSan = '';
-      if (bef && ['inacc', 'mist', 'blun'].includes(cl)) { const r = new Chess(g.fen()).move(uci(bef.lines[0].pv[0])); if (r) bestSan = r.san; }
+      const [nm, sy, cs] = CLS[cl], f0 = anHist().fens[k];
+      const bef = A.cache[f0]; let bestSan = '';
+      if (bef && ['inacc', 'mist', 'blun'].includes(cl)) { const r = new Chess(f0).move(uci(bef.lines[0].pv[0])); if (r) bestSan = r.san; }
       $('anCls').innerHTML = `<div class="box ancl c-${cs}"><span class="sy">${sy}</span><div><b>${esc(A.moves[k])}: ${nm}</b>${bestSan ? `<small>O melhor era <b>${esc(bestSan)}</b>.</small>` : ''}</div></div>`;
     } else $('anCls').innerHTML = '';
   }
@@ -985,8 +1000,7 @@ let anAllRun = false;
 async function anAll() {
   if (anAllRun || !A.moves.length) return;
   anAllRun = true; sfStopLive();
-  const g = new Chess(A.start || undefined), fens = [g.fen()];
-  A.moves.forEach(m => { g.move(m); fens.push(g.fen()); });
+  const fens = anHist().fens.slice();
   const btn = $('aAll');
   for (let k = 0; k < fens.length; k++) {
     if (!location.hash.startsWith('#analisar')) break;
