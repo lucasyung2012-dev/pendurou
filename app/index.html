@@ -142,7 +142,7 @@ header.top .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decor
 header.top .brand img{width:34px;height:34px;border-radius:9px}
 header.top .brand b{font:800 20px Sora,sans-serif}
 .pill{background:#1f2d4f;border-radius:99px;padding:5px 12px;font-size:13px;color:#b5c2dc}.pill b{color:#fff;font-size:15px}
-nav#nav .wrap{grid-template-columns:repeat(4,1fr)}
+nav#nav .wrap{grid-template-columns:repeat(5,1fr)}
 nav#nav a svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 nav#nav a[aria-current=page] svg{transform:translateY(-2px) scale(1.08);stroke:var(--acc)}
 nav#nav a{transition:color .2s,border-color .25s}
@@ -212,6 +212,20 @@ section.tab.on{animation:tabIn .32s ease both}
 @keyframes segOn{from{transform:scale(.94)}to{transform:none}}
 .status{animation:fadeIn .25s ease}
 .trainer[hidden]{display:none}
+.anbar{display:flex;align-items:center;gap:10px}.evb{flex:1;height:14px;border-radius:99px;background:#1b2238;overflow:hidden;border:1px solid var(--line)}.evb i{display:block;height:100%;width:50%;background:#f4f6fb;transition:width .4s ease}
+#evTxt{font:800 18px Sora,sans-serif;min-width:3.2em;text-align:right}.anbar small{font-size:12px;color:var(--mute);min-width:7.5em}
+.anop{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.anop b{font-size:15px;flex:1 1 60%}.anop .eco{font:700 12px Sora,sans-serif;background:var(--soft);color:var(--mute);border-radius:6px;padding:2px 6px}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;text-decoration:none;color:var(--ink)}
+.anl{display:grid;gap:6px;padding:10px}.anr{display:flex;gap:10px;align-items:baseline;text-align:left;border:0;background:var(--soft);border-radius:10px;padding:8px 10px;font:inherit;color:inherit;cursor:pointer}
+.anr b{flex:none;min-width:3.4em;text-align:center;font:800 14px Sora,sans-serif;border-radius:6px;padding:2px 4px}.anr b.pw{background:#f4f6fb;color:#101828}.anr b.pb{background:#1b2238;color:#fff}.anr span{font-size:14px;line-height:1.4}
+.ancl{display:flex;gap:12px;align-items:center;padding:10px 12px}.ancl .sy{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:800 15px Sora,sans-serif;color:#fff;background:var(--dk)}.ancl small{display:block;color:var(--mute);font-size:14px}
+.c-b .sy{background:#22b07d}.c-g .sy{background:#5aa36b}.c-k .sy{background:#a88b5b}.c-i .sy{background:#e8a33a}.c-m .sy{background:#ff6b4a}.c-x .sy{background:#e5483a}
+.moves.cm .pl.c-i{color:#d08a1e}.moves.cm .pl.c-m{color:var(--acc)}.moves.cm .pl.c-x{color:var(--bad)}
+.nav4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.nav4 .btn{font-size:18px}
+.pal{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}.pal button{aspect-ratio:1;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:3px;cursor:pointer}.pal img{width:100%;height:100%}
+.pal button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.pal .er{grid-column:span 6;aspect-ratio:auto;min-height:40px;font:inherit;font-weight:600;color:inherit}
+#anTx{width:100%;box-sizing:border-box;font:14px ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--card);color:var(--ink);margin-bottom:8px}
+.fair{margin:0;opacity:.85}
+
 .revc{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px;color:inherit;text-decoration:none}
 .revc.due{background:var(--deep);border-color:var(--deep);color:#fff}.revc.due small{color:#c3cee4}
 .revc span:nth-child(2){flex:1}.revc strong{display:block;font:700 17px Sora,sans-serif}.revc small{font-size:14px;color:var(--mute)}
@@ -239,7 +253,7 @@ section.tab.on{animation:tabIn .32s ease both}
 </head>
 <body>
 <header class="top"><div class="wrap"><a class="brand" href="#inicio"><img src="logo.svg" alt=""><b>Pendurou</b></a><span class="pill">rápidas · <b id="rPill"></b></span></div></header>
-<nav id="nav" aria-label="Abas"><div class="wrap"><a href="#inicio" data-t="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a><a href="#aberturas" data-t="aberturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M9 8h6M9 12h4"/></svg>Aberturas</a><a href="#erros" data-t="erros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Erros</a><a href="#finais" data-t="finais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg>Finais</a></div></nav>
+<nav id="nav" aria-label="Abas"><div class="wrap"><a href="#inicio" data-t="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a><a href="#aberturas" data-t="aberturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M9 8h6M9 12h4"/></svg>Aberturas</a><a href="#erros" data-t="erros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Erros</a><a href="#finais" data-t="finais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg>Finais</a><a href="#analisar" data-t="analisar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7.5 12l2-2.5 2 1.5 2-3"/></svg>Analisar</a></div></nav>
 
 <main class="wrap">
 <section class="tab" id="tab-inicio">
@@ -287,6 +301,7 @@ section.tab.on{animation:tabIn .32s ease both}
 <div class="duo2"><div><h3 class="lbl">Cor</h3><div class="seg" id="fCor"></div></div><div><h3 class="lbl">Fase</h3><div class="seg" id="fFase"></div></div></div>
 <div class="slot" id="slotE"></div>
 </section>
+<section class="tab" id="tab-analisar"><div class="slot" id="slotA"></div></section>
 <section class="tab" id="tab-finais"><h3 class="lbl">Escolha o final</h3><div class="chips" id="fEnd"></div><div class="slot" id="slotF"></div></section>
 
 <div class="trainer" id="trainer" hidden>
@@ -294,7 +309,7 @@ section.tab.on{animation:tabIn .32s ease both}
 <div class="strip"><div id="mat"></div><label class="toggle sm"><input type="checkbox" id="danger"> Mostrar perigos</label></div></div>
 <div class="panel" id="panel"></div>
 </div>
-<footer>Partidas do chess.com até 20/12/2026, analisadas com Stockfish 16. "Sua faixa" = 35.157 partidas rápidas de jogadores entre 500 e 900. Peças: cburnett (CC BY-SA 3.0). Regras: chess.js (BSD-2). Motor no navegador: Stockfish.js 10 (GPL). O progresso fica salvo neste navegador.</footer>
+<footer>Partidas do chess.com até 20/12/2026, analisadas com Stockfish 16. "Sua faixa" = 35.157 partidas rápidas de jogadores entre 500 e 900. Peças: cburnett (CC BY-SA 3.0). Regras: chess.js (BSD-2). Motor no navegador: Stockfish.js 10 (GPL). Nomes das aberturas: lichess-org/chess-openings (CC0). O progresso fica salvo neste navegador.</footer>
 </main>
 
 <script src="chess.js"></script>
