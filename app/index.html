@@ -235,7 +235,7 @@ section.tab.on{animation:tabIn .32s ease both}
 .chx{flex:none;width:200px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:inherit;text-align:left;cursor:pointer;font:inherit}
 .chx b{font-size:14px;line-height:1.25}.chx small{font-size:12px;color:var(--mute)}
 .chx[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}.chx[aria-pressed=true] small{color:#c3cee4}
-.chx .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.chx i.k{font-style:normal;justify-self:start;margin-bottom:2px}.k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:var(--soft);color:var(--mute)}
 .chx .k-principal{background:#22b07d22;color:var(--good)}.chx .k-armadilha{background:#e5483a22;color:var(--bad)}.chx .k-estranho{background:#ff6b4a26;color:var(--acc)}
 .chx[aria-pressed=true] .k{background:#ffffff22;color:#fff}
 .who{font-size:12px;font-weight:700;text-transform:uppercase;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--mute);vertical-align:2px}
@@ -249,6 +249,94 @@ section.tab.on{animation:tabIn .32s ease both}
 .chx,.revc{transition:transform .14s ease,background-color .22s ease}.chx:active,a.revc:active{transform:scale(.96)}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---------- v2: menos rolagem, mais separação ---------- */
+header.top{padding:10px 0}
+section.tab{padding:14px 0 24px}
+body:not([data-tab=inicio]) footer{display:none}
+h3.sec{font-size:17px;margin:20px 0 10px}
+/* início */
+.hero2{background:linear-gradient(150deg,#1b2b4f,#131f38 60%);color:#fff;border-radius:22px;padding:18px 18px 12px;display:grid;gap:14px;box-shadow:0 10px 30px rgba(8,16,36,.25);animation:popIn .4s ease both}
+.hr1{display:flex;align-items:flex-end;gap:12px}
+.hn{flex:none;display:grid}.hn small{font-size:13px;color:#a9b7d3}.hn b{font:800 52px/1 Sora,sans-serif;letter-spacing:-.02em}
+.hn span{font-size:14px;font-weight:700;margin-top:4px}.hn span.up{color:#4fd8a4}.hn span.dn{color:#ff8a73}
+#spark{flex:1;height:60px}#spark path.l{fill:none;stroke:var(--acc);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}#spark path.a{fill:url(#sg)}#spark circle{fill:#fff}
+.goal{display:grid;gap:6px}.goal .gt{display:flex;justify-content:space-between;font-size:13px;color:#c5d0e6}.goal .gt b{color:#fff}
+.gbar{height:10px;border-radius:99px;background:#273a63;overflow:hidden}.gbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),#ffb34a);transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.hlink{justify-self:center;border:0;background:none;color:#a9b7d3;font-weight:600;font-size:14px;padding:4px 10px;cursor:pointer}.hlink span{display:inline-block;transition:transform .25s}.hlink[aria-expanded=true] span{transform:rotate(180deg)}
+#chartCard{margin-top:10px;animation:popIn .3s ease both}
+#revHome{margin-top:12px}.revc.nxt{background:var(--card);border-color:var(--line);color:inherit}.revc.nxt small{color:var(--mute)}.revc.nxt em{color:var(--acc)}
+.revc{margin-bottom:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tile{display:grid;gap:2px;align-content:start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;color:inherit;text-decoration:none;animation:popIn .35s ease both;animation-delay:calc(var(--i,0)*45ms);transition:transform .14s ease,box-shadow .2s}
+.tile:active{transform:scale(.96)}.tile b{font:700 16px Sora,sans-serif;margin-top:8px}.tile small{font-size:13px;color:var(--mute);line-height:1.3}
+.ti{width:40px;height:40px;border-radius:12px;display:grid;place-items:center}.ti svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.t1{background:var(--acc)}.t2{background:var(--bad)}.t3{background:#7a5cff}.t4{background:var(--good)}
+.car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 6px;margin-inline:-14px;padding-inline:14px}.car::-webkit-scrollbar{display:none}
+.car>*{scroll-snap-align:start;flex:none}
+.car .opc{width:min(78vw,300px)}
+.pc2{width:min(70vw,250px);display:grid;gap:4px;align-content:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;color:inherit;text-decoration:none}
+.pc2 .k{width:30px;height:30px;border-radius:50%;background:var(--soft);color:var(--acc);display:grid;place-items:center;font:800 15px Sora,sans-serif}.pc2 strong{font-size:15px;margin-top:4px}.pc2 small{font-size:13px;color:var(--mute);line-height:1.35}
+/* biblioteca: lista agrupada */
+#libSeg{position:sticky;top:0;z-index:5;box-shadow:0 6px 14px var(--bg)}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.grp .opc{border:0;border-radius:0;padding:10px 12px;animation-delay:calc(var(--i,0)*25ms)}
+.grp .opc+.opc{border-top:1px solid var(--line)}
+.grp .opc .mb{width:54px;height:54px;border-radius:7px}
+.grp .opc b{font-size:15px}.grp .opc::after{content:"›";margin-left:auto;font-size:24px;color:var(--mute);padding-left:6px}
+.grp .opc .bd{margin-top:1px}
+details.more>summary{list-style:none;cursor:pointer}details.more>summary::-webkit-details-marker{display:none}
+details.more>summary h3::after{content:"▾";margin-left:auto;color:var(--mute);transition:transform .25s}details.more[open]>summary h3::after{transform:rotate(180deg)}
+/* cabeçalho da abertura */
+.ophead{gap:10px;margin-bottom:10px}.ophead .mb{width:52px;height:52px;border-radius:8px}
+.ophead .obk{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:20px;font-weight:700}
+.ophead h2{font-size:20px;margin:0}.ophead p{font-size:13px}.ophead .tag{font-size:11px;padding:1px 8px}
+
+#opHint{display:none}
+#opTip{margin:10px 0 0}
+/* filtros em uma linha */
+.fbar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;padding:2px}.fbar::-webkit-scrollbar{display:none}
+.fbtn{flex:none;display:flex;align-items:center;gap:6px;min-height:42px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.fbtn.on{background:var(--deep);border-color:var(--deep);color:#fff}.fbtn small{font-weight:400;opacity:.7}.fbtn::after{content:"▾";font-size:11px;opacity:.7}
+.fbtn.plain::after{content:none}
+/* folha de baixo */
+.sheet{position:fixed;inset:0;z-index:50}
+.sbk{position:absolute;inset:0;background:rgba(6,12,28,.5);animation:fadeIn .2s ease both}
+.sbody{position:absolute;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--card);border-radius:22px 22px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom,0px));animation:sheetUp .3s cubic-bezier(.2,.9,.3,1) both;max-width:620px;margin:0 auto}
+.sheet.out .sbody{animation:sheetDown .22s ease both}.sheet.out .sbk{animation:fadeOut .22s ease both}
+.sgrab{width:42px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 10px}
+.sbody h3{font-size:17px;margin:0 0 10px}
+.sopts{display:grid;gap:6px}
+.sopt{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:52px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--soft);cursor:pointer}
+.sopt[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}.sopt[aria-pressed=true] small{color:#c3cee4}
+.sopt span{display:grid;flex:1}.sopt .k,.chb .k{flex:none;display:inline-block;min-width:0}.sopt b{font-size:15px}.sopt small{font-size:13px;color:var(--mute)}.sopt .k{flex:none}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}@keyframes sheetDown{to{transform:translateY(100%)}}@keyframes fadeOut{to{opacity:0}}
+/* faixa embaixo do tabuleiro */
+.strip{margin-top:6px;flex-wrap:nowrap}
+#mat{grid-auto-flow:column;align-items:center;gap:8px;justify-content:start;white-space:nowrap;overflow:hidden}#mat b{font-size:13px}#mat .cap{min-height:0}#mat .cap span{display:none}
+.dz-t{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;min-height:36px}
+.dz-t input{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .2s}
+.dz-t input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.3,.8,.3,1)}
+.dz-t input:checked{background:var(--bad)}.dz-t input:checked::after{transform:translateX(16px)}
+/* aula */
+.lesson{display:grid;gap:8px}
+.lesson .lp{height:6px;border-radius:9px;background:var(--line);overflow:hidden}.lesson .lp i{display:block;height:100%;background:var(--good);transition:width .3s ease}
+.lesson .mvh{display:flex;align-items:center;gap:10px}.lesson .mvh b{font:800 26px/1 Sora,sans-serif}
+.lesson .txt{font-size:16px;line-height:1.5;margin:0}
+.lesson .nx{margin:0;font-size:14px}
+.chb{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:52px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.chb span{display:grid;flex:1}.chb small{font-size:12px;color:var(--mute)}.chb b{font-size:15px;line-height:1.25}.chb::after{content:"▾";color:var(--mute)}
+i.k{font-style:normal;justify-self:start;margin-bottom:2px}.k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.k-principal{background:#22b07d22;color:var(--good)}.k-armadilha{background:#e5483a22;color:var(--bad)}.k-estranho{background:#ff6b4a26;color:var(--acc)}
+.sopt[aria-pressed=true] .k{background:#ffffff22;color:#fff}
+/* abas: entram deslizando para o lado certo */
+section.tab.on{animation:none}
+section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab.on.fromL{animation:inL .3s cubic-bezier(.2,.8,.2,1) both}
+@keyframes inR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}@keyframes inL{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+/* peças: deslizam e a capturada some */
+.ghost{transition:transform .26s cubic-bezier(.22,.9,.3,1);filter:drop-shadow(0 6px 6px rgba(0,0,0,.25))}
+.ghost.cap{transition:opacity .26s ease,transform .26s ease;filter:none;z-index:1}.ghost.cap.go{opacity:0;transform:scale(.6)}
+.sq.land{animation:land .22s ease}@keyframes land{50%{transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){section.tab.on.fromR,section.tab.on.fromL,.sbody,.sbk{animation:none}.ghost{transition:none}}
 </style>
 </head>
 <body>
@@ -257,60 +345,63 @@ section.tab.on{animation:tabIn .32s ease both}
 
 <main class="wrap">
 <section class="tab" id="tab-inicio">
-<div class="card rating">
+<div class="hero2">
+ <div class="hr1">
+  <div class="hn"><small>Seu rating · rápidas</small><b id="hR"></b><span id="hD"></span></div>
+  <svg id="spark" viewBox="0 0 120 44" preserveAspectRatio="none" aria-hidden="true"></svg>
+ </div>
+ <div class="goal"><div class="gt"><span>Meta: voltar ao recorde</span><b id="gTxt"></b></div><div class="gbar"><i id="gFill"></i></div></div>
+ <button class="hlink" id="hChart" aria-expanded="false">Ver gráfico <span>▾</span></button>
+</div>
+<div class="card rating" id="chartCard" hidden>
  <div class="ch"><h2>Seu rating</h2><div class="seg sm" id="rSeg"></div></div>
  <div class="rstats" id="rStats"></div>
  <div class="chart" id="chart"></div>
  <p class="small">Partidas rápidas valendo rating, desde maio de 2025. Toque no gráfico para ver cada partida.</p>
 </div>
-
 <div id="revHome"></div>
-
-<h3 class="sec">Treino de hoje · 30 minutos</h3>
-<div class="steps">
- <a class="step" href="#aberturas" style="--i:0"><b>1</b><span><strong>Aberturas</strong><small>Revisão de hoje + 1 aula nova</small></span></a>
- <a class="step" href="#erros" style="--i:1"><b>2</b><span><strong>Seus erros</strong><small>5 posições das suas partidas</small></span></a>
- <div class="step" style="--i:2"><b>3</b><span><strong>Jogue 1 a 3 partidas</strong><small>Perdeu 2 seguidas? Para por hoje.</small></span></div>
+<div class="tiles">
+ <a class="tile" href="#aberturas" style="--i:0"><span class="ti t1"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/></svg></span><b>Aberturas</b><small>Aulas e prática</small></a>
+ <a class="tile" href="#erros" style="--i:1"><span class="ti t2"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span><b>Seus erros</b><small id="tErr">das suas partidas</small></a>
+ <a class="tile" href="#finais" style="--i:2"><span class="ti t3"><svg viewBox="0 0 24 24"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg></span><b>Finais</b><small>8 finais essenciais</small></a>
+ <a class="tile" href="#analisar" style="--i:3"><span class="ti t4"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span><b>Analisar</b><small>Qualquer posição</small></a>
 </div>
-
-<h3 class="sec"><span class="sdot r"></span>Aberturas para focar</h3>
-<div class="opg" id="focusOps"></div>
-
-<h3 class="sec">Seus 3 maiores problemas</h3>
-<div class="probs">
- <a class="prob" href="#erros"><span class="k">1</span><span><strong>Peça pendurada</strong><small>43% dos seus erros: ele captura de graça. Foram 297 vezes.</small></span><em>Treinar</em></a>
- <div class="prob"><span class="k">2</span><span><strong>Pressa</strong><small>5 s por lance e sobram 7 minutos. Antes de jogar: xeques, capturas, ameaças.</small></span></div>
- <div class="prob"><span class="k">3</span><span><strong>Devolve partida ganha</strong><small>99 derrotas em que você estava na frente. Ganhando? Conte até 10.</small></span></div>
+<h3 class="sec">Aberturas para focar</h3>
+<div class="car" id="focusOps"></div>
+<h3 class="sec">Antes de cada lance</h3>
+<div class="car">
+ <a class="pc2" href="#erros"><span class="k">1</span><strong>Ele captura de graça?</strong><small>Peça pendurada: 43% dos seus erros (297 vezes).</small></a>
+ <div class="pc2"><span class="k">2</span><strong>Calma: 15 segundos</strong><small>Você pensava 5 s por lance e sobravam 7 min. Nas vitórias de hoje você pensou mais.</small></div>
+ <div class="pc2"><span class="k">3</span><strong>Ganhando? Conte até 10</strong><small>99 derrotas em que você estava na frente.</small></div>
 </div>
 </section>
 
 <section class="tab" id="tab-aberturas">
 <div id="lib"><div id="libRev"></div><div class="seg" id="libSeg"></div><div id="libBody"></div></div>
 <div id="opv" hidden>
- <a class="back" href="#aberturas">◀ Todas as aberturas</a>
  <div class="ophead" id="opHead"></div>
  <div class="seg" id="opSeg"></div>
  <p class="hint" id="opHint"></p>
- <div class="tipbox" id="opTip" hidden></div>
  <div class="slot" id="slotO"></div>
+ <div class="tipbox" id="opTip" hidden></div>
 </div>
 </section>
 
 <section class="tab" id="tab-erros">
-<h3 class="lbl">Tipo de erro</h3><div class="chips" id="fTipo"></div>
-<div class="duo2"><div><h3 class="lbl">Cor</h3><div class="seg" id="fCor"></div></div><div><h3 class="lbl">Fase</h3><div class="seg" id="fFase"></div></div></div>
+<div class="fbar" id="fBar"></div>
 <div class="slot" id="slotE"></div>
 </section>
 <section class="tab" id="tab-analisar"><div class="slot" id="slotA"></div></section>
-<section class="tab" id="tab-finais"><h3 class="lbl">Escolha o final</h3><div class="chips" id="fEnd"></div><div class="slot" id="slotF"></div></section>
+<section class="tab" id="tab-finais"><div class="fbar" id="fEnd"></div><div class="slot" id="slotF"></div></section>
 
 <div class="trainer" id="trainer" hidden>
 <div class="left"><div class="bwrap"><div id="board" aria-label="Tabuleiro"></div><svg id="arrows" viewBox="0 0 800 800" aria-hidden="true"></svg></div>
-<div class="strip"><div id="mat"></div><label class="toggle sm"><input type="checkbox" id="danger"> Mostrar perigos</label></div></div>
+<div class="strip"><div id="mat"></div><label class="dz-t"><input type="checkbox" id="danger"><span>Perigos</span></label></div></div>
 <div class="panel" id="panel"></div>
 </div>
 <footer>Partidas do chess.com até 20/12/2026, analisadas com Stockfish 16. "Sua faixa" = 35.157 partidas rápidas de jogadores entre 500 e 900. Peças: cburnett (CC BY-SA 3.0). Regras: chess.js (BSD-2). Motor no navegador: Stockfish.js 10 (GPL). Nomes das aberturas: lichess-org/chess-openings (CC0). O progresso fica salvo neste navegador.</footer>
 </main>
+<div class="sheet" id="sheet" hidden><div class="sbk" id="sbk"></div><div class="sbody" role="dialog" aria-modal="true"><div class="sgrab"></div><h3 id="shT"></h3><div class="sopts" id="shO"></div></div></div>
 
 <script src="chess.js"></script>
 <script src="data.js"></script>
