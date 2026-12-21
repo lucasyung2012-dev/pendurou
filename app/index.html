@@ -190,6 +190,7 @@ h3.lbl{font:600 13px Inter,sans-serif;color:var(--mute);margin:4px 0 6px;text-tr
 .brn{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"m p t" "m a a";align-items:center;column-gap:12px;text-align:left;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer}
 .brn b{grid-area:m;font:800 18px Sora,sans-serif;min-width:3.2em}.brn .pc{grid-area:p;font-size:13px;color:var(--mute)}.brn .tag{grid-area:t}.brn .ans{grid-area:a;font-size:14px;font-weight:600;color:var(--good)}
 .tag.bad{background:var(--bad);color:#fff}
+.tipbox{background:light-dark(#fff4e5,#3a2d14);border-left:4px solid var(--acc);border-radius:10px;padding:10px 12px;font-size:14px;margin:-4px 0 12px}.tipbox b{color:var(--acc);margin-right:4px}
 .note{background:light-dark(#fff4e5,#3a2d14);border-radius:12px;padding:10px 12px;font-size:14px}
 .sbx{display:grid;gap:10px}.sbhd{display:flex;align-items:center;gap:10px}
 .duo2{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.duo2{grid-template-columns:1fr}}
@@ -252,6 +253,7 @@ section.tab.on{animation:tabIn .32s ease both}
  <div class="ophead" id="opHead"></div>
  <div class="seg" id="opSeg"></div>
  <p class="hint" id="opHint"></p>
+ <div class="tipbox" id="opTip" hidden></div>
  <div class="slot" id="slotO"></div>
 </div>
 </section>

@@ -375,6 +375,7 @@ function opView(id) {
   $('opSeg').innerHTML = segHtml(modes, omode, 'o');
   $('opSeg').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { omode = b.dataset.o; opView(op.id); });
   $('opHint').textContent = { learn: 'Ramo por ramo: se ele jogar isto, você joga aquilo.', train: 'Jogue de memória. Ele joga o que a sua faixa joga de verdade.', lines: 'Linhas com explicação em cada lance.', err: 'Posições das suas partidas onde você errou.' }[omode];
+  $('opTip').hidden = !op.tip; $('opTip').innerHTML = op.tip ? `<b>Dica</b> ${esc(op.tip)}` : '';
   $('slotO').appendChild(trainer); trainer.hidden = false; sb = null; sbBusy = false;
   if (omode === 'learn') learnStart(); else if (omode === 'train') trainStart(); else if (omode === 'lines') linesStart();
   else puzzleStart(() => opErrs(op));
@@ -403,7 +404,7 @@ function learnShow() {
   } else {
     const kids = N.c.map(([s, p]) => {
       const g = new Chess(game.fen()), r = g.move(s), R = T()[key4(g)], h = (N.h || []).find(x => clean(x[0]) === clean(s));
-      return `<button class="brn" data-s="${esc(r.san)}"><b>${esc(r.san)}</b><span class="pc">${p ? Math.round(p) + '% da sua faixa' : 'lance de teoria'}${h ? ` · ${h[1]}× contra você` : ''}</span>
+      return `<button class="brn" data-s="${esc(r.san)}"><b>${esc(r.san)}</b><span class="pc">${p >= 1 ? Math.round(p) + '% da sua faixa' : p > 0 ? 'raro na sua faixa' : h ? 'lance estranho' : 'lance de teoria'}${h ? ` · ${h[1]}× contra você` : ''}</span>
         ${R && R.p ? '<span class="tag bad">erro dele</span>' : ''}<span class="ans">${R && R.m ? 'você: ' + esc(R.m) : ''}</span></button>`;
     }).join('');
     body = `<div class="status them"><i></i><div>Vez dele. O que ele pode jogar aqui?<small>Toque num lance (ou mexa a peça dele) para ver a sua resposta.</small></div></div><div class="brs">${kids}</div>`;

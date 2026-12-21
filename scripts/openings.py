@@ -17,6 +17,7 @@ OPENINGS = [
  ('esco', 'w', '1.e4 e5', 'Escocesa', '3.d4 abre o centro na hora', 'e4 e5 Nf3 Nc6 d4', 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nc3 Bb4', ''),
  ('espa', 'w', '1.e4 e5', 'Espanhola (Ruy López)', '3.Bb5 pressiona o cavalo', 'e4 e5 Nf3 Nc6 Bb5', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7', ''),
  ('grei', 'w', '1.e4 e5', 'Gambito do Rei', '2.f4: dá um peão para atacar', 'e4 e5 f4', 'e4 e5 f4 exf4 Nf3 d6 d4 g5', ''),
+ ('estr', 'w', '1.e4 e5', 'Contra lances estranhos', '2…Qf6, 2…Bc5, 2…d5, 2…Qe7…', 'e4 e5 Nf3', 'e4 e5 Nf3 Qf6 Nc3 c6 d4 exd4 e5 Qg6', ''),
  ('petr', 'w', '1.e4 e5', 'Contra a Petrov', '2…Nf6 e a armadilha Qe2', 'e4 e5 Nf3 Nf6', 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5', ''),
  ('phil', 'w', '1.e4 e5', 'Contra a Philidor', '2…d6: ataque com d4', 'e4 e5 Nf3 d6', 'e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3 Be7', ''),
  ('dami', 'w', '1.e4 e5', 'Contra a Damiano', '2…f6? perde para Nxe5', 'e4 e5 Nf3 f6', 'e4 e5 Nf3 f6 Nxe5 fxe5 Qh5+ Ke7', ''),
@@ -51,9 +52,18 @@ EXTRA = {
             10: 'O sacrifício! Você dá o cavalo para tirar o rei preto de casa. Ele fica exposto no meio do tabuleiro.',
             12: 'Xeque, e o bispo mira o rei. Agora traga a dama (Qe2/Qf3) e o outro cavalo (Nf3) para atacar.'})],
 }
+# lances que já têm a sua própria abertura (não repetir na raiz)
+EXCL = {'estr': ['Nc6', 'Nf6', 'd6', 'f6']}
+# dica geral mostrada no topo da abertura
+TIPS = {
+ 'estr': 'A dama dele saiu cedo? Não tenha medo dela: desenvolva peças que atacam a dama (Nc3, d4, Nd5). Cada vez que ela foge, você ganha um lance.',
+ 'ponz': 'Se ele tirar a dama cedo (…Qf6, …Qe7), siga o plano: d4 abre o centro e as suas peças saem atacando a dama.',
+ 'e5pr': 'Contra 2.Qh5 e 2.Qf3: proteja e5 e f7 com peças (…Nc6, …g6, …Nf6) e depois ataque a dama dele.',
+ 'fran': 'Contra a dama cedo (2.Qh5, 2.Qf3): …d5 e …Nf6 atacam a dama e você ganha tempo.',
+}
 MAX_MY = 7          # quantos lances seus depois da abertura, no máximo
 MIN_P = 0.03        # ramos mais raros que isso param
-MAX_NODES = 90
+MAX_NODES = 120
 PIECE = {chess.PAWN: 'peão', chess.KNIGHT: 'cavalo', chess.BISHOP: 'bispo', chess.ROOK: 'torre', chess.QUEEN: 'dama', chess.KING: 'rei'}
 ART = {chess.PAWN: 'o', chess.KNIGHT: 'o', chess.BISHOP: 'o', chess.ROOK: 'a', chess.QUEEN: 'a', chess.KING: 'o'}
 VAL = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 0}
@@ -75,7 +85,8 @@ def why(b, mv, punish):
     elif b.is_capture(mv):
         cap = chess.PAWN if b.is_en_passant(mv) else b.piece_at(mv.to_square).piece_type
         free = not b.is_en_passant(mv) and not b.attackers(not me, mv.to_square)
-        if prev and prev.to_square == mv.to_square: parts.append(f'Recaptura {pn(cap)} em {sq}: a troca fica igual.')
+        bb = b.copy(); pm = bb.pop() if bb.move_stack else None
+        if prev and prev.to_square == mv.to_square and pm and bb.is_capture(pm): parts.append(f'Recaptura {pn(cap)} em {sq}: a troca fica igual.')
         else: parts.append(f'Captura {pn(cap)} em {sq}' + (' de graça.' if free else '.'))
     elif p.piece_type == chess.PAWN and chess.square_file(mv.to_square) in (3, 4) and chess.square_rank(mv.to_square) in (2, 3, 4, 5):
         parts.append('Peão no centro: ganha espaço.')
@@ -112,7 +123,7 @@ def why(b, mv, punish):
 
 def stats(band, k, white_pov):
     d = band.get(k, {}); tot = sum(sum(v) for v in d.values()); out = []
-    for s, v in sorted(d.items(), key=lambda x: -sum(x[1]))[:6]:
+    for s, v in sorted(d.items(), key=lambda x: -sum(x[1]))[:10]:
         n = sum(v); sc = (v[0] + .5 * v[1]) / n if white_pov else (v[2] + .5 * v[1]) / n
         out.append([s, round(100 * n / tot, 1), n, round(100 * sc)])
     return tot, out
@@ -183,8 +194,17 @@ def build(op):
                 b2 = b.copy(); b2.push_san(mv); heapq.heappush(q, (-prob, next(cnt), b2, depth + 1, sc[0]))
         else:
             ch = []
+            root = depth == 0
+            maxc = 10 if root else 4
             for s, pct, n, _ in bs:
-                if n >= 10 and pct >= 4 and len(ch) < 4: ch.append([s, pct])
+                if root and s in EXCL.get(oid, []): continue
+                if (n >= 10 and pct >= 4) or (root and n >= 2 and pct >= 0.7):
+                    if len(ch) < maxc: ch.append([s, pct])
+            # o que os seus adversários já jogaram contra você aqui (pelo menos 2 vezes)
+            for s, v in sorted(mine.get(k, {}).items(), key=lambda x: -sum(x[1])):
+                if root and s in EXCL.get(oid, []): continue
+                if sum(v) >= 2 and s not in [c[0] for c in ch] and len(ch) < maxc + 2:
+                    ch.append([s, next((x[1] for x in bs if x[0] == s), 0)])
             if tot < 40 or not ch:
                 inf = eng.analyse(b, lim, multipv=3)
                 sc = [i['score'].pov(b.turn).score(mate_score=10000) for i in inf]
@@ -201,6 +221,7 @@ def build(op):
             tw = sum(c[1] for c in ch) or 1
             for i, (s, pct) in enumerate(ch):
                 p = prob * (pct / tw if pct else 1 / len(ch))
+                if root or (N.get('h') and any(x[0] == s for x in N['h'])): p = max(p, MIN_P * 1.01)
                 if p < MIN_P and i > 0: continue
                 b2 = b.copy(); b2.push_san(s); heapq.heappush(q, (-p, next(cnt), b2, depth, prevev))
     eng.quit()
@@ -242,7 +263,7 @@ if __name__ == '__main__':
     for oid, side, grp, name, sub, pre, icon, plan in OPENINGS:
         b = chess.Board()
         for s in icon.split(): b.push_san(s)
-        out.append(dict(id=oid, side=side, group=grp, name=name, sub=sub, pre=pre.split(), icon=b.board_fen(), rec=rec[oid], errs=errs[oid]))
+        out.append(dict(id=oid, side=side, group=grp, name=name, sub=sub, pre=pre.split(), icon=b.board_fen(), rec=rec[oid], errs=errs[oid], tip=TIPS.get(oid, '')))
     old = {}
     try:
         old = json.loads(re.search(r'const OT=(.*);\n', open('app/openings.js').read()).group(1))
