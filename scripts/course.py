@@ -45,7 +45,7 @@ op('estr', 'Ele saiu da teoria cedo. A regra: não tenha medo. Desenvolva peças
    ['Desenvolva com ameaça (Nc3, Bc4, d4).', 'Não pegue peão se isso atrasar o desenvolvimento.', 'Roque cedo e abra o centro.'], [
  ch('2…Qf6: a dama na frente do cavalo', 'estranho',
     'e4 e5 Nf3 Qf6 {A dama sai cedo e tira a casa f6 do cavalo dele.} Nc3 {Desenvolva. A ameaça é Nd5, atacando a dama e o peão c7.} c6 {Ele tira a casa d5 do seu cavalo.} '
-    'd4 {Abra o centro: a dama dele vai ficar exposta.} exd4 e5 {Avance com ataque na dama!} Qg6 Nxd4 {Recupere o peão. Você está bem desenvolvido e a dama dele perdeu tempo.} +4'),
+    'd4 {Abra o centro: a dama dele vai ficar exposta.} exd4 e5 {Avance com ataque na dama!} Qg6? Nxd4 {Recupere o peão. Você está bem desenvolvido e a dama dele perdeu tempo.} +4'),
  ch('2…Bc5: pegue o peão e5', 'estranho',
     'e4 e5 Nf3 Bc5 {Ele deixa o peão e5 sem proteção.} Nxe5 {Pegue o peão! Ele ficou de graça.} Qe7 {Ele ataca o seu cavalo.} '
     'd4 {Proteja o cavalo e ataque o bispo ao mesmo tempo.} Bd6 Nf3 {Recue o cavalo: você ganhou um peão e tem o centro.} +4'),
@@ -116,7 +116,7 @@ op('phil', 'Com 2…d6 ele protege e5 de um jeito passivo. Ataque o centro com d
 op('dami', 'Com 2…f6 ele protege e5 com um peão e enfraquece o rei. Dá para sacrificar o cavalo e atacar.',
    ['Nxe5! fxe5 e Qh5+.', 'Se o rei fugir para e7, Qxe5+ e Bc4+.', 'Se ele não capturar o cavalo, recue com Nf3: você ganhou um peão.'], [
  ch('O sacrifício Nxe5', 'armadilha',
-    'e4 e5 Nf3 f6? {Enfraquece o rei. É um erro.} Nxe5 {Sacrifique o cavalo!} fxe5 Qh5+ {Xeque.} Ke7 {Se 4…g6, Qxe5+ ganha a torre de h8.} Qxe5+ Kf7 Bc4+ {O rei dele está sem proteção.} d5 Bxd5+ Kg6 h4 +2'),
+    'e4 e5 Nf3 f6? {Enfraquece o rei. É um erro.} Nxe5 {Sacrifique o cavalo!} fxe5? Qh5+ {Xeque.} Ke7 {Se 4…g6, Qxe5+ ganha a torre de h8.} Qxe5+ Kf7 Bc4+ {O rei dele está sem proteção.} d5 Bxd5+ Kg6 +3'),
 ])
 
 op('vesc', 'Na Escandinava ele captura em d5 e a dama dele vai para o centro cedo. Você desenvolve com ataque na dama.',
@@ -128,10 +128,14 @@ op('vesc', 'Na Escandinava ele captura em d5 e a dama dele vai para o centro ced
     'e4 d5 exd5 Nf6 {Ele quer recuperar o peão com o cavalo.} d4 {Ocupe o centro.} Nxd5 Nf3 Bg4 Be2 e6 O-O +2'),
 ])
 
-op('vcar', 'A Caro-Kann é sólida. Com o Avanço (3.e5) você ganha espaço e deixa o jogo fechado.',
+op('vcar', 'A Caro-Kann (1…c6 e 2…d5) é sólida. Com o Avanço (3.e5) você ganha espaço e deixa o jogo fechado. Se preferir jogo mais tranquilo, 3.Nc3 também é ótimo.',
    ['2.d4 e 3.e5.', 'Nf3, Be2, roque. Depois c3 e Nbd2.', 'O bispo dele vai para f5: não deixe ele trocar de graça.'], [
  ch('Avanço: 3.e5', 'principal',
     'e4 c6 {A Caro-Kann.} d4 {Centro.} d5 e5 {Avance: ganha espaço.} Bf5 {O bispo dele sai antes de …e6.} Nf3 e6 Be2 {Desenvolvimento calmo.} c5 O-O Nc6 c3 {Mantenha o peão d4 protegido.} +2'),
+ ch('Clássica: 3.Nc3 e Ng3', 'variante',
+    'e4 c6 d4 d5 Nc3 {Proteja e4 com o cavalo.} dxe4 Nxe4 {Recapture: o cavalo fica no centro.} Bf5 {O bispo ataca o cavalo.} Ng3 {Fuja e ataque o bispo.} Bg6 Nf3 Nd7 h4 {Ameaça h5, prendendo o bispo.} h6 h5 Bh7 Bd3 {Troque o bispo dele, que é a peça boa das pretas.} Bxd3 Qxd3 +2'),
+ ch('Troca: 3.exd5', 'variante',
+    'e4 c6 d4 d5 exd5 {A Troca: jogo simples.} cxd5 Bd3 {O bispo mira h7.} Nc6 c3 {Proteja d4.} Nf6 Bf4 {Bispo ativo.} Bg4 Qb3 {A dama ataca b7.} +2'),
 ])
 
 op('alie', 'O Gambito Alien (do Witty Alien) é uma armadilha contra a Caro-Kann. O cavalo vai para g5 de olho em f7. Se ele jogar …h6, você sacrifica o cavalo em f7 e ataca o rei.',
@@ -149,8 +153,15 @@ op('vfra', 'Na Francesa o peão dele em e6 tranca o bispo de c8. Com o Avanço (
     'e4 e6 {A Francesa.} d4 d5 e5 {Avance: ganha espaço.} c5 {Ele ataca d4.} c3 {Proteja d4 com o peão.} Nc6 Nf3 Qb6 {Ele ataca d4 e b2.} a3 {Prepara b4 e ganha espaço.} c4 Nbd2 +2'),
 ])
 
-op('vsic', 'Contra a Siciliana, o jeito simples é a Siciliana Aberta: Nf3 e d4, recapturando com o cavalo.',
-   ['Nf3 e d4.', 'Recapture em d4 com o cavalo.', 'Nc3, Be2, roque.'], [
+op('vsic', 'Contra a Siciliana (1…c5) o jeito mais fácil para você é a Alapin: 2.c3, a mesma ideia da Ponziani. O c3 prepara d4 e você fica com dois peões no centro.',
+   ['2.c3 e depois d4.', 'Se ele capturar em d4, recapture com o peão (cxd4).', 'Nf3, Bd3 ou Bc4, roque. A Siciliana Aberta é a outra opção, com mais teoria.'], [
+ ch('Alapin 2.c3: contra 2…Nf6, avance com e5', 'principal',
+    'e4 c5 {A Siciliana: ele ataca o centro pelo lado.} c3 {A Alapin: igual à Ponziani, o c3 prepara d4.} Nf6 {Ele ataca o seu peão e4.} '
+    'e5 {Avance com ataque no cavalo.} Nd5 d4 {Agora sim, d4: dois peões no centro.} cxd4 Nf3 {Desenvolva. Você recaptura em d4 depois.} Nc6 cxd4 {Recapture com o peão.} d6 Bc4 {O bispo ataca o cavalo de d5.} Nb6 Bb5 {O bispo crava o cavalo de c6, que protegia e5.} +2'),
+ ch('Alapin 2.c3: contra 2…d5', 'variante',
+    'e4 c5 c3 d5 {Ele ataca e4 na hora.} exd5 Qxd5 {A dama dele vai para o centro.} d4 {Centro! E a dama dele não tem um bom lugar.} Nf6 Nf3 e6 Be2 Nc6 O-O {Roque. Depois Be3 e Na3 ou Nbd2.} cxd4 cxd4 +2'),
+ ch('Alapin 2.c3: contra 2…Nc6', 'variante',
+    'e4 c5 c3 Nc6 d4 {O plano de sempre: d4.} cxd4 cxd4 {Dois peões no centro.} d5 exd5 Qxd5 Nf3 {Desenvolva com calma.} e5 Nc3 {O cavalo sai com ataque na dama.} Bb4 Be2 +2'),
  ch('Siciliana Aberta', 'principal',
     'e4 c5 {A Siciliana.} Nf3 d6 d4 {Abra o centro.} cxd4 Nxd4 {Recapture com o cavalo.} Nf6 Nc3 a6 Be2 {Desenvolvimento simples.} e5 Nb3 Be7 O-O +2'),
 ])
@@ -204,6 +215,8 @@ op('fran', 'Na Francesa você joga …e6 e …d5 e ataca o centro dele. A ideia 
     'e4 e6 Qf3 {A dama sai cedo.} d5 {Ataque o centro.} exd5 exd5 d4 Nf6 Bd3 Bd6 Ne2 O-O {Desenvolva tudo: a dama dele só perdeu tempo.} +2'),
  ch('2.Bc4: …d5 com ataque no bispo', 'estranho',
     'e4 e6 Bc4 d5 {O peão ataca o bispo e o peão e4.} exd5 exd5 Bb3 Nf6 d4 Bd6 Nf3 O-O O-O +2'),
+ ch('2.d3 e g3: o Ataque Índio do Rei', 'variante',
+    'e4 e6 d3 {Ele não joga d4: quer colocar o bispo em g2.} d5 Nd2 Nf6 Ngf3 c5 {…c5: ganhe espaço.} g3 Nc6 Bg2 Be7 O-O O-O {Desenvolvido. Depois …b5 e ataque no lado da dama.} +2'),
 ])
 
 op('caro', 'Na Caro-Kann você joga …c6 e …d5. É sólida: o bispo de c8 sai antes de você fechar com …e6.',
@@ -284,10 +297,12 @@ op('indr', 'Na Índia do Rei você deixa ele montar o centro e depois ataca com 
     'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 {Ataque o centro.} O-O Nc6 d5 Ne7 {O cavalo vai para o lado do rei.} +2'),
 ])
 
-op('ingl', 'Contra a Inglesa (1.c4), jogue …e6 e …d5: volte para a sua estrutura de sempre.',
+op('ingl', 'Contra a Inglesa (1.c4) ou contra 1.Nf3 e g3 (o bispo dele no fianchetto, em g2): jogue …e6 e …d5, a sua estrutura de sempre.',
    ['…e6 e …d5.', '…Nf6, …Be7, roque.', 'Se ele jogar d4, vira um Gambito da Dama Recusado.'], [
  ch('…e6 e …d5', 'principal',
     'c4 e6 Nc3 d5 d4 Nf6 Nf3 Be7 Bg5 O-O {Virou um Gambito da Dama Recusado.} +2'),
+ ch('Contra 1.Nf3 e g3 (bispo em g2)', 'variante',
+    'Nf3 d5 {Ocupe o centro.} g3 {Ele vai colocar o bispo em g2 (fianchetto).} Nf6 Bg2 e6 {A sua estrutura da Francesa: sólida contra o bispo de g2.} O-O Be7 d3 O-O Nbd2 c5 {Ganhe espaço. Depois …Nc6 e …b5.} +2'),
 ])
 
 
