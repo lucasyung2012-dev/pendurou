@@ -174,7 +174,7 @@ function sfStart() {
     const tryW = (f, next) => {
       let w; try { w = new Worker(f); } catch (e) { return next ? next() : res(null); }
       const to = setTimeout(() => { w.terminate(); next ? next() : res(null); }, 8000);
-      w.onmessage = e => { if (e.data === 'uciok') { clearTimeout(to); res(w); } };
+      w.onmessage = e => { if (e.data === 'uciok') { clearTimeout(to); w.postMessage('setoption name Contempt value 0'); w.postMessage('setoption name Hash value 64'); res(w); } };
       w.onerror = () => { clearTimeout(to); w.terminate(); next ? next() : res(null); };
       w.postMessage('uci');
     };
@@ -858,6 +858,7 @@ function ourOpening() {
   for (const o of OPEN) if (o.pre.length <= A.i && o.pre.every((m, k) => clean(A.moves[k]) === clean(m)) && (!best || o.pre.length > best.pre.length)) best = o;
   return best;
 }
+window.__an = () => A;
 function bookPly() {  // até onde a partida segue a teoria (a última posição com nome de abertura)
   if (typeof ECO === 'undefined') return 0;
   const t = new Chess(); let n = 0;
