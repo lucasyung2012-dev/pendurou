@@ -83,9 +83,12 @@ def ex(pz):
     return dict(why=why,fix=fix,pa=[sqn(pm.from_square),sqn(pm.to_square)],oa=[sqn(om.from_square),sqn(om.to_square)] if om else None,ba=[sqn(bm.from_square),sqn(bm.to_square)],hang=hang)
 if __name__=='__main__':
     pz=json.load(open(S+'/data/puzzles_all.json'))
-    allp=[p for ph in ['abertura','meio','final'] for p in pz[ph]]
+    import os
+    old=json.load(open(S+'/data/explain.json')) if os.path.exists(S+'/data/explain.json') else {}
+    allp=[p for ph in ['abertura','meio','final'] for p in pz[ph] if p['fen']+'|'+p['played'] not in old]
+    print('exercícios novos para explicar:',len(allp))
     with mp.Pool(4) as pool: res=pool.map(ex,allp,chunksize=8)
-    out={p['fen']+'|'+p['played']:r for p,r in zip(allp,res)}
+    out=dict(old); out.update({p['fen']+'|'+p['played']:r for p,r in zip(allp,res)})
     json.dump(out,open(S+'/data/explain.json','w'),ensure_ascii=False)
     import random; random.seed(3)
-    for p,r in random.sample(list(zip(allp,res)),8): print(p['tag'],'|',p['played'],'->',r['why'],'||',r['fix'])
+    for p,r in random.sample(list(zip(allp,res)),min(8,len(allp))): print(p['tag'],'|',p['played'],'->',r['why'],'||',r['fix'])

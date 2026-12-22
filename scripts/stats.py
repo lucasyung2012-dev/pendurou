@@ -5,8 +5,10 @@ for f in sorted(glob.glob(D+'/g-*.json')):
     games+=json.load(open(f)).get('games',[])
 me='lucasyung12'
 rows=[]
+seen=set()
 for g in games:
-    if g.get('rules')!='chess': continue
+    if g.get('rules')!='chess' or g['url'] in seen: continue
+    seen.add(g['url'])
     w=g['white']['username'].lower()==me
     side='white' if w else 'black'
     mine=g[side]; opp=g['black' if w else 'white']

@@ -32,10 +32,16 @@ def chk(c):
     if tag=='tatica' and oppbest and b2.gives_check(oppbest) and inf2['score'].pov(me).mate(): tag='mateado'
     return dict(fen=c['fen'],side=c['side'],ply=c['ply'],phase=c['phase'],played=c['played'],ok=ok,best=b.san(best),pv=pvs,eval=bs,peval=ps,mate=mate,tag=tag,opp=oppsan,url=c['url'],date=str(datetime.date.fromtimestamp(c['t'])),out=c['out'])
 if __name__=='__main__':
-    sel={'abertura':[], 'meio':[], 'final':[]}
+    import os
+    # incremental: puz_done.json guarda as partidas já processadas
+    done=set(json.load(open(D+'/puz_done.json'))) if os.path.exists(D+'/puz_done.json') else set()
+    sel=json.load(open(D+'/puzzles_all.json')) if done and os.path.exists(D+'/puzzles_all.json') else {'abertura':[], 'meio':[], 'final':[]}
+    todo=[c for c in cands if c['url'] not in done] if done else cands[:700]
+    print('erros novos para verificar:',len(todo))
     with mp.Pool(4) as p:
-        for c,rv in zip(cands,p.imap(chk,cands[:700],chunksize=4)):
+        for c,rv in zip(todo,p.imap(chk,todo,chunksize=4)):
             if rv: sel[rv['phase']].append(rv)
+    json.dump(sorted({r['url'] for r in res}),open(D+'/puz_done.json','w'))
     for k,v in sel.items(): print(k,len(v))
     json.dump(sel,open(D+'/puzzles_all.json','w'))
     import collections; print(collections.Counter(x['tag'] for v in sel.values() for x in v))
