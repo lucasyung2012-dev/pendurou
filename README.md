@@ -12,6 +12,7 @@ O nome vem do meu erro mais comum: deixar peça **pendurada** (43% dos meus erro
 | **Erros** | 693 posições das minhas partidas em que eu errei, com explicação curta e setas |
 | **Finais** | 8 finais essenciais (oposição, mates básicos, afogado) |
 | **Analisar** | Tabuleiro de análise: mexa os dois lados, cole o PGN/FEN de uma partida do chess.com ou monte qualquer posição. Stockfish até profundidade 22 com as 3 melhores linhas, barra de avaliação, nome da abertura e nota de cada lance (melhor, imprecisão, erro, erro grave). |
+| **Robô** | Jogue contra robôs feitos das suas partidas. **Contra-Lucas**: abre com o que seus adversários jogaram contra você, procura ameaças e sempre captura peça pendurada; o nível sobe quando você ganha. **Robô Lucas**: joga as suas aberturas e erra com a sua frequência. No fim, o **coach** mostra os 3 momentos que decidiram a partida, com explicação simples, e manda esses lances para a aba Erros. |
 
 Em qualquer tabuleiro:
 
@@ -53,6 +54,7 @@ python3 scripts/course.py            # 10. aulas (teoria escrita + Stockfish): g
 python3 scripts/eco.py               # 10a. nomes de abertura (work/eco/*.tsv do lichess-org/chess-openings): gera app/eco.js
 python3 scripts/build.py             # 10b. gera app/data.js
 python3 scripts/rating.py            # 11. curva do rating: gera app/rating.js
+python3 scripts/robo.py              # 12. livro e perfil dos robôs: gera app/robo.js
 ```
 
 O `build.py` também usa as imagens das peças do pacote npm `chessground` (`npm pack chessground@9.1.1` e extrair em `work/npm/`).
