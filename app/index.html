@@ -30,7 +30,7 @@ header.top span{font-size:14px;color:#aab8d4;text-align:right}
 @media(max-width:420px){header.top h1{font-size:18px}header.top span{font-size:12px}}
 .ex .hd{font-size:12px;color:var(--mute)}
 nav#nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--deep);border-top:1px solid #26365a;padding-bottom:env(safe-area-inset-bottom,0px)}
-nav#nav .wrap{display:grid;grid-template-columns:repeat(5,1fr);padding-inline:4px}
+nav#nav .wrap{display:grid;grid-template-columns:repeat(6,1fr);padding-inline:2px}
 nav#nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;color:#9fb0cf;text-decoration:none;font-size:12px;font-weight:600;border-top:3px solid transparent}
 nav#nav a img{width:28px;height:28px}
 nav#nav a[aria-current=page]{color:#fff;border-top-color:var(--acc)}
@@ -142,7 +142,8 @@ header.top .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decor
 header.top .brand img{width:34px;height:34px;border-radius:9px}
 header.top .brand b{font:800 20px Sora,sans-serif}
 .pill{background:#1f2d4f;border-radius:99px;padding:5px 12px;font-size:13px;color:#b5c2dc}.pill b{color:#fff;font-size:15px}
-nav#nav .wrap{grid-template-columns:repeat(5,1fr)}
+nav#nav .wrap{grid-template-columns:repeat(6,1fr)}
+@media (max-width:420px){nav#nav a{font-size:11px;letter-spacing:-.01em}nav#nav a svg{width:24px;height:24px}}
 nav#nav a svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
 nav#nav a[aria-current=page] svg{transform:translateY(-2px) scale(1.08);stroke:var(--acc)}
 nav#nav a{transition:color .2s,border-color .25s}
@@ -265,7 +266,7 @@ h3.sec{font-size:17px;margin:20px 0 10px}
 .hlink{justify-self:center;border:0;background:none;color:#a9b7d3;font-weight:600;font-size:14px;padding:4px 10px;cursor:pointer}.hlink span{display:inline-block;transition:transform .25s}.hlink[aria-expanded=true] span{transform:rotate(180deg)}
 #chartCard{margin-top:10px;animation:popIn .3s ease both}
 .src{justify-self:start;display:flex;gap:4px;background:#0f1a30;border-radius:99px;padding:3px}.src button{border:0;background:none;color:#a9b7d3;font:700 13px Inter,sans-serif;padding:6px 12px;border-radius:99px;cursor:pointer;transition:background .2s,color .2s}.src button.on{background:#2a3d66;color:#fff}
-.hn .none{font:700 18px/1.3 Inter,sans-serif;max-width:220px;padding:8px 0}
+.hn .none{display:block;white-space:normal;font:700 18px/1.3 Inter,sans-serif;padding:8px 0}.hn:has(.none){flex:1;min-width:0}
 #revHome{margin-top:12px}.revc.nxt{background:var(--card);border-color:var(--line);color:inherit}.revc.nxt small{color:var(--mute)}.revc.nxt em{color:var(--acc)}
 .revc{margin-bottom:0}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
@@ -314,7 +315,7 @@ details.more>summary h3::after{content:"▾";margin-left:auto;color:var(--mute);
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}@keyframes sheetDown{to{transform:translateY(100%)}}@keyframes fadeOut{to{opacity:0}}
 /* faixa embaixo do tabuleiro */
 .strip{margin-top:6px;flex-wrap:nowrap}
-#mat{grid-auto-flow:column;align-items:center;gap:8px;justify-content:start;white-space:nowrap;overflow:hidden}#mat b{font-size:13px}#mat .cap{min-height:0}#mat .cap span{display:none}
+#mat{grid-auto-flow:column;align-items:center;gap:8px;justify-content:start;white-space:nowrap;overflow:hidden}#mat b{font-size:13px}#mat .cap{min-height:0}#mat .cap span{display:none}#mat>b{white-space:normal;line-height:1.25}
 .dz-t{flex:none;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;min-height:36px}
 .dz-t input{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:99px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .2s}
 .dz-t input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.3,.8,.3,1)}
@@ -339,11 +340,31 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 .ghost.cap{transition:opacity .26s ease,transform .26s ease;filter:none;z-index:1}.ghost.cap.go{opacity:0;transform:scale(.6)}
 .sq.land{animation:land .22s ease}@keyframes land{50%{transform:scale(1.06)}}
 @media(prefers-reduced-motion:reduce){section.tab.on.fromR,section.tab.on.fromL,.sbody,.sbk{animation:none}.ghost{transition:none}}
+/* robô */
+.rb-cards{display:grid;gap:10px}
+.rb-card{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;color:inherit;font:inherit;cursor:pointer;transition:border-color .2s,transform .14s}
+.rb-card:active{transform:scale(.98)}.rb-card.on{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,107,74,.15)}
+.rb-card .rb-ic{flex:none;width:40px;font-size:30px;line-height:1.1;text-align:center}.rb-card>span:last-child{flex:1;min-width:0}.rb-card b{display:block;font-size:17px}.rb-card small{display:block;color:var(--mute);font-size:14px;margin-top:2px}.rb-card em{display:block;font-style:normal;font-weight:700;font-size:13px;margin-top:6px;color:var(--acc)}
+.rb-opts{display:grid;gap:10px}.rb-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
+.rb-lvl{display:flex;align-items:center;gap:6px}.rb-lvl b{font:800 22px Sora,sans-serif;min-width:30px;text-align:center}
+.rb-lvl button{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:inherit;font-size:22px;font-weight:700;cursor:pointer}
+.btn.big{min-height:54px;font-size:17px}
+.rb-sum p{margin:6px 0 0;color:var(--mute)}
+.rb-note{font-size:14px;color:var(--mute);min-height:0}.rb-note:empty{display:none}.rb-note b{color:var(--bad)}
+.mvl{font-size:14px;line-height:1.9;color:var(--mute);max-height:96px;overflow:auto}.mvl i{font-style:normal;opacity:.7;margin-left:4px}.mvl span{color:var(--ink);font-weight:600}.mvl span.me{color:var(--acc)}
+.mvl:empty{display:none}
+.rb-end{display:grid;gap:6px}.rb-end>b{font:800 24px Sora,sans-serif}.rb-end p{margin:0;color:var(--mute)}.rb-end.w>b{color:var(--good)}.rb-end.l>b{color:var(--bad)}
+.rb-acc{display:flex;align-items:baseline;gap:8px}.rb-acc b{font:800 30px Sora,sans-serif}.rb-acc span{color:var(--mute)}
+.rb-gr{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px;text-align:center}
+.rb-gr div{display:grid;background:var(--soft);border-radius:10px;padding:6px 2px}.rb-gr b{font:800 18px Sora,sans-serif}.rb-gr i{font-style:normal;font-weight:800}.rb-gr span{font-size:11px;color:var(--mute)}
+.g-best i{color:#22b07d}.g-good i{color:#5fb3e0}.g-inacc i{color:#e6b422}.g-mist i{color:#ff8a3d}.g-blun i{color:#e5483a}
+.rb-mom .ok{color:var(--good);font-weight:600}.rb-mom .tag{margin-left:6px;vertical-align:2px}
+.tile.wide{grid-column:1/-1}.ti.t5{background:linear-gradient(135deg,#7b61ff,#4a8bff)}
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap"><a class="brand" href="#inicio"><img src="logo.svg" alt=""><b>Pendurou</b></a><span class="pill">rápidas · <b id="rPill"></b></span></div></header>
-<nav id="nav" aria-label="Abas"><div class="wrap"><a href="#inicio" data-t="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a><a href="#aberturas" data-t="aberturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M9 8h6M9 12h4"/></svg>Aberturas</a><a href="#erros" data-t="erros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Erros</a><a href="#finais" data-t="finais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg>Finais</a><a href="#analisar" data-t="analisar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7.5 12l2-2.5 2 1.5 2-3"/></svg>Analisar</a></div></nav>
+<nav id="nav" aria-label="Abas"><div class="wrap"><a href="#inicio" data-t="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a><a href="#aberturas" data-t="aberturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M9 8h6M9 12h4"/></svg>Aberturas</a><a href="#erros" data-t="erros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Erros</a><a href="#finais" data-t="finais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg>Finais</a><a href="#robo" data-t="robo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M9 17h6"/><circle cx="12" cy="3.5" r="1"/></svg>Robô</a><a href="#analisar" data-t="analisar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7.5 12l2-2.5 2 1.5 2-3"/></svg>Analisar</a></div></nav>
 
 <main class="wrap">
 <section class="tab" id="tab-inicio">
@@ -368,6 +389,7 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
  <a class="tile" href="#erros" style="--i:1"><span class="ti t2"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span><b>Seus erros</b><small id="tErr">das suas partidas</small></a>
  <a class="tile" href="#finais" style="--i:2"><span class="ti t3"><svg viewBox="0 0 24 24"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg></span><b>Finais</b><small>8 finais essenciais</small></a>
  <a class="tile" href="#analisar" style="--i:3"><span class="ti t4"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span><b>Analisar</b><small>Qualquer posição</small></a>
+ <a class="tile wide" href="#robo" style="--i:4"><span class="ti t5"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M9 17h6"/></svg></span><b>Robô</b><small>Jogue contra um robô feito das suas partidas, com coach no final</small></a>
 </div>
 <h3 class="sec">Aberturas para focar</h3>
 <div class="car" id="focusOps"></div>
@@ -394,6 +416,7 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 <div class="fbar" id="fBar"></div>
 <div class="slot" id="slotE"></div>
 </section>
+<section class="tab" id="tab-robo"><div class="slot" id="slotR"></div></section>
 <section class="tab" id="tab-analisar"><div class="slot" id="slotA"></div></section>
 <section class="tab" id="tab-finais"><div class="fbar" id="fEnd"></div><div class="slot" id="slotF"></div></section>
 

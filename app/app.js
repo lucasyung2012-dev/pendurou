@@ -4,6 +4,8 @@ let save = {};
 try { save = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
 for (const k of ['lines', 'puz', 'ends', 'real', 'learn', 'srs']) save[k] = save[k] || {};
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+// lances errados nas partidas contra o robô também viram exercícios na aba Erros
+if (save.robo && save.robo.pz) PUZ.push(...save.robo.pz);
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -696,7 +698,7 @@ function nextPuzzle() {
   const me = new Chess(P.fen).turn();
   reset(P.fen, me === 'b'); tries = 0; onMove = puzzleMove;
   const [y, mo, d] = P.date.split('-');
-  $('tg').innerHTML = `<span class="tag a">${TIPO[P.tag]}</span><span class="tag">${FASE[P.phase]}</span>${OPZ[P.url] ? `<span class="tag">${esc(opName(OPZ[P.url]))}</span>` : ''}<span class="tag">${d}/${mo}/${y}</span>`;
+  $('tg').innerHTML = `${P.robo ? '<span class="tag">🤖 Robô</span>' : ''}<span class="tag a">${TIPO[P.tag]}</span><span class="tag">${FASE[P.phase]}</span>${OPZ[P.url] ? `<span class="tag">${esc(opName(OPZ[P.url]))}</span>` : ''}<span class="tag">${d}/${mo}/${y}</span>`;
   status(`${sideName(me)} jogam. Ache o melhor lance.`, '', me === 'w' ? 'me' : 'them');
   $('out').innerHTML = ''; prog(); draw();
 }
@@ -723,7 +725,7 @@ function finish(won, gaveUp) {
     <div class="res x"><b>✗ Na partida: <em>${esc(P.played)}</em></b><p>${esc(P.why)}</p><button id="be">Ver no tabuleiro</button></div>
     <div class="res v"><b>✓ Certo: <em>${esc(P.best)}</em></b><p>${esc(P.fix)}${/forte/.test(P.fix) ? ` Sequência: ${P.pv.slice(0, 4).map(esc).join(' ')}` : ''}</p><button id="bf">Ver no tabuleiro</button></div>
     <button class="btn w" id="wi">E se eu jogar outro lance?</button>
-    <a class="small" href="${esc(P.url)}" target="_blank" rel="noopener">Abrir a partida no chess.com</a>`;
+    ${P.url ? `<a class="small" href="${esc(P.url)}" target="_blank" rel="noopener">Abrir a partida no ${P.url.includes('lichess') ? 'Lichess' : 'chess.com'}</a>` : ''}`;
   $('be').onclick = showErr; $('bf').onclick = showFix; $('wi').onclick = () => whatIf(P.fen);
   if (won) { arrows = [[P.ba[0], P.ba[1], 'var(--good)']]; draw(); } else showFix();
 }
@@ -1139,11 +1141,286 @@ function anEditor() {
   draw();
 }
 
+// ---------- Robô: Contra-Lucas, Robô Lucas (clone) e o Coach depois da partida ----------
+// Usa o mesmo Stockfish do app (worker) e o livro app/robo.js, gerado por scripts/robo.py
+// a partir das partidas do Lucas. Nada de IA: só o motor e regras simples.
+const RLV = [300, 240, 190, 150, 115, 85, 60, 40, 20, 0];  // margem (centésimos de peão) por nível do Contra-Lucas
+const BOTS = {
+  contra: { name: 'Contra-Lucas', icon: '🎯', desc: 'Joga as aberturas que seus adversários usam contra você e procura os lances que você costuma não ver. Peça pendurada, ele captura.' },
+  clone: { name: 'Robô Lucas', icon: '🪞', desc: 'Joga as suas aberturas e erra mais ou menos como você. Veja os seus erros do outro lado do tabuleiro.' },
+};
+const robo = () => (save.robo = save.robo || { lvl: 3, bot: 'contra', color: 'w', hist: [], pz: [] });
+let R = null;  // partida em andamento (R.g é o tabuleiro dela; as outras abas usam outro)
+const here = () => R && game === R.g && location.hash.startsWith('#robo');
+
+// Stockfish com várias linhas (MultiPV), na mesma fila do resto do app
+function sfMulti(fen, depth, n, ms) {
+  const job = sfQ.then(async () => {
+    const w = await sfStart(); if (!w) return null;
+    return new Promise(res => {
+      const lines = [];
+      w.onmessage = e => {
+        const d = String(e.data);
+        if (d.startsWith('info') && d.includes(' pv ') && !/lowerbound|upperbound/.test(d)) {
+          const k = +(d.match(/ multipv (\d+)/) || [0, 1])[1], m = d.match(/score (cp|mate) (-?\d+)/);
+          if (m) lines[k - 1] = { cp: m[1] === 'cp' ? +m[2] : null, mate: m[1] === 'mate' ? +m[2] : null, pv: d.split(' pv ')[1].trim().split(' ') };
+        } else if (d.startsWith('bestmove')) {
+          const b = d.split(' ')[1];
+          if (!lines.length && b && b !== '(none)') lines.push({ cp: 0, mate: null, pv: [b] });
+          res(lines.filter(Boolean));
+        }
+      };
+      w.postMessage(`setoption name MultiPV value ${n}`); w.postMessage('position fen ' + fen); w.postMessage(`go depth ${depth} movetime ${ms || 1500}`);
+    });
+  });
+  sfQ = job.catch(() => {}); return job;
+}
+
+const pick = items => { const t = items.reduce((s, x) => s + x.w, 0); let r = Math.random() * t; for (const x of items) if ((r -= x.w) <= 0) return x; return items[items.length - 1]; };
+const sanOf = (fen, u) => { const m = new Chess(fen).move(uci(u)); return m ? m.san : u; };
+const pvSan = (fen, pv, n) => { const g = new Chess(fen), out = []; for (const u of pv.slice(0, n)) { const m = g.move(uci(u)); if (!m) break; out.push(m.san); } return out; };
+const ME = () => R.me, BOT = () => (R.me === 'w' ? 'b' : 'w');
+const bigHang = (g, col) => hanging(g, col).filter(x => VAL[x.t] >= 3);
+
+// ---------- tela inicial do Robô ----------
+function roboTab() {
+  sb = null; sbBusy = false; onSq = null;
+  $('slotR').appendChild(trainer); trainer.hidden = false;
+  if (typeof ROBO === 'undefined') {
+    panel.innerHTML = '<div class="box">Carregando o robô…</div>'; reset(); onMove = null; draw();
+    if (!document.getElementById('roboJs')) { const s = document.createElement('script'); s.id = 'roboJs'; s.src = 'robo.js'; s.onload = () => { if (location.hash.startsWith('#robo')) roboTab(); }; document.head.appendChild(s); }
+    return;
+  }
+  if (R && !R.over) return roboShow();
+  if (R && R.over && R.moms) return coachShow();
+  roboSetup();
+}
+function roboSetup() {
+  const s = robo(); R = null;
+  reset(null, s.color === 'b'); onMove = null; draw();
+  const h = s.hist, n = b => h.filter(x => x.bot === b), wdl = b => { const a = n(b); return [a.filter(x => x.res === 'w').length, a.filter(x => x.res === 'd').length, a.filter(x => x.res === 'l').length]; };
+  const card = b => { const [w, d, l] = wdl(b); return `<button class="rb-card ${s.bot === b ? 'on' : ''}" data-b="${b}"><span class="rb-ic">${BOTS[b].icon}</span><span><b>${BOTS[b].name}</b><small>${BOTS[b].desc}</small>${w + d + l ? `<em>Você: ${w}V ${d}E ${l}D</em>` : ''}</span></button>`; };
+  const last = h.slice(-5), hangs = last.reduce((t, x) => t + (x.tags.pendurou || 0), 0);
+  panel.innerHTML = `
+    <div class="rb-cards">${card('contra')}${card('clone')}</div>
+    <div class="box rb-opts">
+      <div class="rb-row"><span>Suas peças</span><div class="seg sm" id="rbC">${segHtml([['w', 'Brancas'], ['b', 'Pretas'], ['r', 'Sorteio']], s.color, 'c')}</div></div>
+      ${s.bot === 'contra' ? `<div class="rb-row"><span>Nível</span><div class="rb-lvl"><button id="lvM" aria-label="Diminuir">−</button><b>${s.lvl}</b><button id="lvP" aria-label="Aumentar">+</button></div></div><p class="small">O nível sobe 1 quando você ganha e desce 1 quando perde.</p>` : '<p class="small">O Robô Lucas joga com a sua taxa de erros: mais ou menos 1 erro grave por partida, como você.</p>'}
+      <p class="small">Dica de treino: ligue <b>Perigos</b> embaixo do tabuleiro para ver as peças penduradas. Isso vale só aqui, contra o robô.</p>
+    </div>
+    <button class="btn p big" id="rbGo">Jogar</button>
+    ${h.length ? `<div class="box rb-sum"><b>Suas últimas ${last.length} partidas contra os robôs</b><p>${last.map(x => ({ w: '✅', l: '❌', d: '➖' }[x.res])).join(' ')} · ${hangs} peça${hangs === 1 ? '' : 's'} pendurada${hangs === 1 ? '' : 's'}</p></div>` : ''}`;
+  panel.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { s.bot = b.dataset.b; store(); roboSetup(); });
+  panel.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { s.color = b.dataset.c; store(); roboSetup(); });
+  if ($('lvM')) { $('lvM').onclick = () => { s.lvl = Math.max(1, s.lvl - 1); store(); roboSetup(); }; $('lvP').onclick = () => { s.lvl = Math.min(10, s.lvl + 1); store(); roboSetup(); }; }
+  $('rbGo').onclick = roboStart;
+}
+
+// ---------- partida ----------
+function roboStart() {
+  const s = robo(), me = s.color === 'r' ? (Math.random() < .5 ? 'w' : 'b') : s.color;
+  R = { bot: s.bot, lvl: s.lvl, me, sans: [], fens: [new Chess().fen()], an: [], book: [], note: '', over: false, gen: (R && R.gen || 0) + 1 };
+  reset(null, me === 'b'); R.g = game; roboShow(); roboNext();
+}
+function roboShow() {
+  game = R.g; flip = R.me === 'b'; sel = null; marks = {}; arrows = [];
+  const h = R.g.history({ verbose: true }), lm = h[h.length - 1]; last = lm ? { from: lm.from, to: lm.to } : null;
+  onMove = !R.over && R.g.turn() === R.me ? roboMove : null;
+  panel.innerHTML = `<div class="box" style="display:grid;gap:8px"><div class="tags"><span class="tag a">${BOTS[R.bot].icon} ${BOTS[R.bot].name}</span>${R.bot === 'contra' ? `<span class="tag">Nível ${R.lvl}</span>` : ''}<span class="tag">Você: ${sideName(R.me)}</span></div><div class="status" id="st"></div><div class="rb-note" id="rbN"></div></div>
+    <div class="mvl" id="rbM"></div>
+    <div class="acts"><button class="btn" id="rbRes">Desistir</button><button class="btn" id="rbNew">Nova partida</button></div>`;
+  $('rbRes').onclick = () => { if (!R.over && confirm('Desistir desta partida?')) roboEnd('l', 'Você desistiu.'); };
+  $('rbNew').onclick = () => { if (R.over || R.sans.length < 2 || confirm('Começar outra partida? Esta não vai contar.')) { R = null; roboSetup(); } };
+  roboUi(); draw();
+}
+function roboUi() {
+  if (!here()) return;
+  const m = $('rbM'); if (m) m.innerHTML = R.sans.map((s, i) => (i % 2 ? '' : `<i>${i / 2 + 1}.</i>`) + `<span class="${(i % 2 === 0) === (R.me === 'w') ? 'me' : ''}">${esc(s)}</span>`).join(' ');
+  const n = $('rbN'); if (n) n.innerHTML = R.note;
+  if (R.over) return;
+  if (game.turn() === R.me) status('Sua vez.', game.in_check() ? 'Você está em xeque!' : '', 'me'); else status('O robô está pensando…', '', 'them');
+}
+// analisa a posição atual (depois de cada lance) e, se for a vez do robô, escolhe o lance
+function roboNext() {
+  const gen = R.gen, k = R.sans.length, fen = R.g.fen();
+  if (roboOver()) return;
+  const botTurn = R.g.turn() !== R.me;
+  if (here()) onMove = botTurn ? null : roboMove; roboUi();
+  const t0 = Date.now();
+  sfMulti(fen, 10, botTurn ? 4 : 2, 1500).then(lines => {
+    if (!R || R.gen !== gen) return;
+    R.an[k] = lines && lines.length ? lines : null;
+    if (!botTurn) return;
+    const mv = roboChoose(fen, lines || []);
+    setTimeout(() => {
+      if (!R || R.gen !== gen || R.sans.length !== k) return;
+      roboPlay(mv);
+    }, Math.max(0, 600 - (Date.now() - t0)));
+  });
+}
+function roboMove(m) {
+  if (!here() || R.g.turn() !== R.me) return;
+  const r = play(m); if (!r) return;
+  sel = null; marks = {}; arrows = []; R.note = '';
+  R.sans.push(r.san); R.fens.push(game.fen()); draw(); roboNext();
+}
+function roboPlay(u) {
+  const on = here(), before = new Chess(R.g.fen()), r = on ? play(uci(u)) : R.g.move(uci(u)); if (!r) return;
+  // ele capturou algo que estava pendurado? avisa na hora
+  if (r.captured && VAL[r.captured] >= 3 && hanging(before, R.me).some(x => x.sq === r.to))
+    R.note = `<b>Peça pendurada!</b> Ele capturou ${pn(r.captured)} em ${r.to}.`;
+  R.sans.push(r.san); R.fens.push(R.g.fen()); if (on) draw(); roboNext();
+}
+function roboOver() {
+  const game = R.g;
+  if (!game.game_over()) return false;
+  if (game.in_checkmate()) roboEnd(game.turn() === R.me ? 'l' : 'w', game.turn() === R.me ? 'Xeque-mate. O robô ganhou.' : 'Xeque-mate! Você ganhou.');
+  else roboEnd('d', game.in_stalemate() ? 'Afogamento: empate.' : game.in_threefold_repetition() ? 'Repetição de posição: empate.' : game.insufficient_material() ? 'Material insuficiente: empate.' : 'Empate.');
+  return true;
+}
+
+// ---------- como o robô escolhe o lance ----------
+function roboChoose(fen, lines) {
+  const g = new Chess(fen), key = key4(g), ply = R.sans.length, legal = g.moves({ verbose: true });
+  const toU = san => { const m = legal.find(x => x.san === san); return m ? m.from + m.to + (m.promotion || '') : null; };
+  const L = lines.filter(l => l.pv && l.pv.length), sc = l => asCp(l);
+  // 1) livro: o que seus adversários (ou você) jogaram nesta posição
+  const bk = ply < 20 && (R.bot === 'contra' ? ROBO.opp[key] : ROBO.me[key]);
+  if (bk) {
+    const opts = bk.map(e => ({ u: toU(e[0]), san: e[0], n: e[1], s: e[2], w: R.bot === 'contra' ? e[1] * (1.6 - e[2]) : e[1] })).filter(x => x.u);
+    if (opts.length) {
+      const c = pick(opts), bad = L.length && L.every(l => l.pv[0] !== c.u) && sc(L[0]) > 250 && R.bot === 'contra' && R.lvl >= 6;
+      if (!bad) {
+        R.book[ply] = true;
+        R.note = R.bot === 'contra' ? `📖 ${esc(c.san)}: seus adversários jogaram isso contra você ${c.n} ${c.n === 1 ? 'vez' : 'vezes'}.` : `📖 ${esc(c.san)}: você jogou isso ${c.n} ${c.n === 1 ? 'vez' : 'vezes'} nesta posição.`;
+        return c.u;
+      }
+    }
+  }
+  if (!L.length) return legal.length ? legal[0].from + legal[0].to + (legal[0].promotion || '') : null;
+  const best = sc(L[0]);
+  if (L[0].mate !== null && L[0].mate > 0) return L[0].pv[0];
+  if (R.bot === 'contra') {
+    // seu último lance foi um erro grande? ele pune sempre
+    const lp = ply - 1, pre = R.an[lp], loss = pre && pre[0] && lp >= 0 ? wp(asCp(pre[0])) - wp(-best) : 0;
+    if (loss >= .15) return L[0].pv[0];
+    const M = RLV[R.lvl - 1], cand = L.filter(l => best - sc(l) <= M);
+    return pick(cand.map(l => {
+      const t = new Chess(fen); const m = t.move(uci(l.pv[0]));
+      const trick = (t.in_check() ? 1 : 0) + bigHang(t, R.me).length + (m && m.captured ? 0 : 0);
+      return { u: l.pv[0], w: Math.exp(-(best - sc(l)) / (M / 2 + 25)) * (1 + .8 * trick) };
+    })).u;
+  }
+  // Robô Lucas: erra com a mesma frequência que você
+  const P = ROBO.prof, r = Math.random();
+  if (r < P.pBlun) {
+    const mine = R.me === 'w' ? 'b' : 'w', now = bigHang(g, mine).length;
+    const hang = legal.filter(m => { const t = new Chess(fen); t.move(m); return !t.in_checkmate() && bigHang(t, mine).length > now && !m.captured; });
+    if (hang.length) { const m = hang[Math.floor(Math.random() * hang.length)]; return m.from + m.to + (m.promotion || ''); }
+    return L[L.length - 1].pv[0];
+  }
+  if (r < P.pBlun + P.pMist && L.length > 1) { const m = L.slice(1).find(l => best - sc(l) >= 60) || L[1]; return m.pv[0]; }
+  return L.length > 1 && best - sc(L[1]) < 30 && Math.random() < .4 ? L[1].pv[0] : L[0].pv[0];
+}
+
+// ---------- fim da partida + Coach ----------
+function roboEnd(res, msg) {
+  if (R.over) return;
+  R.over = true; R.res = res; R.msg = msg; onMove = null;
+  const s = robo(); R.lvlFrom = s.lvl;
+  if (R.bot === 'contra') { if (res === 'w') s.lvl = Math.min(10, s.lvl + 1); if (res === 'l') s.lvl = Math.max(1, s.lvl - 1); }
+  R.lvlTo = s.lvl; store();
+  if (here()) status(msg, 'O coach está revendo a partida…', res === 'w' ? 'ok' : res === 'l' ? 'no' : '');
+  // espera a análise da última posição (se ainda estiver rodando) e faz a revisão
+  sfQ.then(() => setTimeout(coach, 50));
+}
+const PH = (fen, ply) => { const n = fen.split(' ')[0].replace(/[^a-zA-Z]/g, '').length; return ply < 20 ? 'abertura' : n <= 12 ? 'final' : 'meio'; };
+function grade(loss, cpl, isBest) { return isBest || loss < .02 ? 'best' : loss < .05 ? 'good' : loss < .1 ? 'inacc' : loss < .2 || cpl < 200 ? 'mist' : 'blun'; }
+function coach() {
+  const myMoves = [], cnt = { best: 0, good: 0, inacc: 0, mist: 0, blun: 0 };
+  for (let k = 0; k < R.sans.length; k++) {
+    const fen = R.fens[k]; if (new Chess(fen).turn() !== R.me) continue;
+    const pre = R.an[k], post = R.an[k + 1];
+    if (!pre || !pre[0]) continue;
+    const before = asCp(pre[0]);
+    let after;
+    if (post && post[0]) after = -asCp(post[0]);
+    else { const g = new Chess(R.fens[k + 1]); after = g.in_checkmate() ? 10000 : g.game_over() ? 0 : null; }
+    if (after === null) continue;
+    const loss = Math.max(0, wp(before) - wp(after)), mv = new Chess(fen).move(R.sans[k]), u = mv.from + mv.to + (mv.promotion || '');
+    const c = grade(loss, before - after, u === pre[0].pv[0]); cnt[c]++;
+    myMoves.push({ k, fen, loss, c, mv, pre, post });
+  }
+  const key = myMoves.filter(x => x.c === 'mist' || x.c === 'blun').sort((a, b) => b.loss - a.loss).slice(0, 3).sort((a, b) => a.k - b.k);
+  const moms = key.map(explain);
+  // guarda no histórico e manda os momentos para a aba Erros
+  const s = robo(), tags = {}; moms.forEach(m => tags[m.tag] = (tags[m.tag] || 0) + 1);
+  s.hist.push({ t: Math.floor(Date.now() / 1000), bot: R.bot, lvl: R.lvlFrom, res: R.res, n: R.sans.length, tags, cnt });
+  if (s.hist.length > 60) s.hist = s.hist.slice(-60);
+  const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  moms.forEach((m, i) => { const p = Object.assign(m.pz, { id: `r${Date.now()}_${i}`, date }); s.pz.push(p); PUZ.push(p); });
+  if (s.pz.length > 150) s.pz = s.pz.slice(-150);
+  store(); R.moms = moms; R.cnt = cnt; if (here()) coachShow();
+}
+// explica um erro em português simples: o que aconteceu e o que era melhor
+function explain(x) {
+  const { fen, mv, pre, post, k } = x, me = R.me;
+  const g1 = new Chess(fen); g1.move(mv);
+  const best = pre[0].pv[0], bestSan = sanOf(fen, best), bm = new Chess(fen).move(uci(best));
+  const rep = post && post[0] ? post[0].pv[0] : null, repSan = rep ? sanOf(g1.fen(), rep) : null, rm = rep ? new Chess(g1.fen()).move(uci(rep)) : null;
+  const hangNow = hanging(g1, me), hb = hanging(new Chess(fen), me);
+  let tag = 'tatica', why, fix, hang;
+  if (post && post[0] && post[0].mate !== null && post[0].mate > 0) {
+    tag = 'mateado'; why = `Depois de ${mv.san}, ele tem mate em ${post[0].mate}, começando com ${repSan}. Olhe sempre as ameaças contra o seu rei antes de jogar.`;
+  } else if (rm && rm.captured && VAL[rm.captured] >= 3 && (hangNow.some(h => h.sq === rm.to) || rm.to === mv.to)) {
+    tag = 'pendurou'; hang = rm.to;
+    why = rm.to === mv.to ? `Você levou ${pn(mv.piece)} para ${mv.to}, uma casa atacada. Ele captura com ${repSan}.` : `${mv.san} deixou ${pn(rm.captured)} em ${rm.to} pendurad${ART[rm.captured]}. Ele captura com ${repSan}.`;
+  } else if (rm) {
+    const g2 = new Chess(g1.fen()); g2.move(uci(rep)); const two = bigHang(g2, me);
+    if (two.length >= 2 || (g2.in_check() && two.length >= 1)) { tag = 'tatica'; why = `Depois de ${mv.san}, ele joga ${repSan} e ataca ${g2.in_check() ? 'o seu rei e ' : ''}${two.slice(0, 2).map(h => `${pn(h.t)} em ${h.sq}`).join(' e ')} ao mesmo tempo. É um garfo: você não salva tudo.`; }
+  }
+  if (!why && pre[0].mate !== null && pre[0].mate > 0) { tag = 'mate'; why = `Você tinha mate em ${pre[0].mate}, começando com ${bestSan}, e jogou ${mv.san}.`; }
+  if (!why && bm && bm.captured && VAL[bm.captured] >= 3) { tag = 'ganhe'; why = `${bestSan} capturava ${pn(bm.captured)} em ${bm.to}. Você jogou ${mv.san} e deixou passar.`; }
+  if (!why && rm && rm.captured) why = `Depois de ${mv.san}, ele ganha ${pn(rm.captured)} em ${rm.to} com ${repSan}.`;
+  if (!why && rm && rm.san.includes('+')) why = `Depois de ${mv.san}, ele dá xeque com ${repSan} e a posição dele melhora muito.`;
+  if (!why) why = `${mv.san} deu a vantagem para o robô${rep ? `: agora ele joga ${repSan}` : ''}. Antes de jogar, pergunte: o que ele ameaça?`;
+  if (bm && bm.captured && VAL[bm.captured] >= 3) fix = `${bestSan} captura ${pn(bm.captured)} em ${bm.to}.`;
+  else if (bm && hb.some(h => h.sq === bm.from)) fix = `${bestSan} tira ${pn(bm.piece)} de ${bm.from}, onde ${ART[bm.piece] === 'a' ? 'ela seria capturada' : 'ele seria capturado'}.`;
+  else if (pre[0].mate !== null && pre[0].mate > 0) fix = `${bestSan} começa o mate.`;
+  else fix = `${bestSan} era o lance mais forte. Sequência: ${pvSan(fen, pre[0].pv, 4).join(' ')}.`;
+  const pz = { fen, side: me === 'w' ? 'white' : 'black', phase: PH(fen, k), played: mv.san, ok: [bestSan], best: bestSan, pv: pvSan(fen, pre[0].pv, 6), tag, opp: repSan || '', url: '', robo: true, why, fix, pa: [mv.from, mv.to], oa: rm ? [rm.from, rm.to] : null, ba: bm ? [bm.from, bm.to] : [mv.from, mv.to], hang };
+  return { k, n: `${Math.floor(k / 2) + 1}.${k % 2 ? '..' : ''} ${mv.san}`, tag, why, fix, bestSan, pz, loss: x.loss, c: x.c };
+}
+function coachShow() {
+  const c = R.cnt, tot = Object.values(c).reduce((a, b) => a + b, 0) || 1, acc = Math.round(100 * (c.best + c.good * .8 + c.inacc * .5 + c.mist * .2) / tot);
+  const lv = R.bot === 'contra' && R.lvlTo !== R.lvlFrom ? `<span class="tag">Nível ${R.lvlFrom} → ${R.lvlTo}</span>` : '';
+  const gr = [['best', '★', 'Ótimos'], ['good', '✓', 'Bons'], ['inacc', '?!', 'Imprecisões'], ['mist', '?', 'Erros'], ['blun', '??', 'Graves']];
+  panel.innerHTML = `
+    <div class="box rb-end ${R.res}"><b>${{ w: 'Vitória! 🎉', l: 'Derrota', d: 'Empate' }[R.res]}</b><p>${esc(R.msg)}</p><div class="tags"><span class="tag a">${BOTS[R.bot].icon} ${BOTS[R.bot].name}</span>${lv}<span class="tag">${R.sans.length} lances</span></div></div>
+    <div class="box"><div class="rb-acc"><b>${acc}%</b><span>qualidade dos seus lances</span></div><div class="rb-gr">${gr.map(([k, s, l]) => `<div class="g-${k}"><b>${c[k]}</b><i>${s}</i><span>${l}</span></div>`).join('')}</div></div>
+    <h3 class="sec">${R.moms.length ? `Os ${R.moms.length === 1 ? 'momento que decidiu' : R.moms.length + ' momentos que decidiram'}` : 'Coach'}</h3>
+    ${R.moms.length ? R.moms.map((m, i) => `<div class="res x rb-mom"><b>${esc(m.n)} <span class="tag a">${TIPO[m.tag]}</span></b><p>${esc(m.why)}</p><p class="ok">✓ ${esc(m.fix)}</p><button data-m="${i}">Ver no tabuleiro</button></div>`).join('') : '<div class="box">Nenhum erro grande nesta partida. Muito bem! 👏</div>'}
+    <div class="acts">${R.moms.length ? '<button class="btn p" id="rbTr">Treinar esses lances</button>' : ''}<button class="btn" id="rbAn">Analisar a partida</button><button class="btn ${R.moms.length ? '' : 'p'}" id="rbAg">Jogar de novo</button></div>
+    ${R.moms.length ? '<p class="small">Esses lances também foram para a aba <b>Erros</b>, com a etiqueta Robô.</p>' : ''}`;
+  panel.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+    const m = R.moms[+b.dataset.m], p = m.pz; reset(p.fen, R.me === 'b'); const a = game.move(p.played); last = { from: a.from, to: a.to };
+    arrows = [[p.ba[0], p.ba[1], 'var(--good)']].concat(p.oa ? [[p.oa[0], p.oa[1], 'var(--bad)']] : []); marks = p.hang ? { [p.hang]: 'hang' } : {}; draw();
+    boardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  if ($('rbTr')) $('rbTr').onclick = () => { const list = R.moms.map(m => m.pz); puzzleStart(() => list); };
+  $('rbAn').onclick = () => { A.start = null; A.moves = R.sans.slice(); A.i = A.moves.length; A.cache = {}; A.flipped = R.me === 'b'; A.editing = false; location.hash = '#analisar'; };
+  $('rbAg').onclick = () => { R = null; roboSetup(); };
+  game = R.g; flip = R.me === 'b'; sel = null; marks = {}; arrows = []; onMove = null;
+  const h = R.g.history({ verbose: true }), lm = h[h.length - 1]; last = lm ? { from: lm.from, to: lm.to } : null; draw();
+}
+
+// para os testes automáticos
+window.__rb = { get R() { return R; }, get game() { return game; }, get my() { return R && !R.over && onMove === roboMove && game.turn() === R.me; }, roboMove, robo, PUZ };
 // ---------- abas ----------
 const trainer = $('trainer');
 function route() {
   let [t, sub] = location.hash.slice(1).split('/'); if (!$('tab-' + t)) t = 'inicio';
-  const ORD = ['inicio', 'aberturas', 'erros', 'finais', 'analisar'], prev = document.body.dataset.tab;
+  const ORD = ['inicio', 'aberturas', 'erros', 'finais', 'robo', 'analisar'], prev = document.body.dataset.tab;
   const dir = prev && prev !== t ? (ORD.indexOf(t) > ORD.indexOf(prev) ? 'fromR' : 'fromL') : prev === t && sub ? 'fromR' : '';
   document.body.dataset.tab = t;
   document.querySelectorAll('section.tab').forEach(s => { const on = s.id === 'tab-' + t; s.classList.toggle('on', on); s.classList.remove('fromR', 'fromL'); if (on && dir) { void s.offsetWidth; s.classList.add(dir); } });
@@ -1152,6 +1429,7 @@ function route() {
   sb = null; sbBusy = false; onSq = null; clearTimeout(timer); scrollTo(0, 0);
   if (t !== 'analisar') sfStopLive();
   if (t === 'analisar') return anTab();
+  if (t === 'robo') return roboTab();
   if (t === 'aberturas') { if (sub === 'revisao') startReview(); else if (sub && opById[sub]) opView(sub); else libView(); return; }
   if (t === 'erros') { $('slotE').appendChild(trainer); trainer.hidden = false; return errosTab(); }
   if (t === 'finais') { $('slotF').appendChild(trainer); trainer.hidden = false; return finaisTab(); }
