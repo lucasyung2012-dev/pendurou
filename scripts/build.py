@@ -60,7 +60,15 @@ for ph in ['abertura','meio','final']:
     for p in pz[ph]:
         q={k:p[k] for k in keep}; q['fam']=fam_of(rows[p['url']]) or ''; q.update(EXP[p['fen']+'|'+p['played']]); puz.append(q)
 puz.sort(key=lambda p:p['date'],reverse=True)
-for i,p in enumerate(puz): p['id']='p'+str(i)
+# ids fixos: um exercício que já existia mantém o id (o progresso no app é salvo por id)
+oldp=json.loads(re.search(r'const PUZ=(.*?);\nconst ENDS',open('app/data.js').read(),re.S).group(1))
+oid=collections.defaultdict(list)
+for q in oldp: oid[q['fen']+'|'+q['played']].append(q['id'])
+nxt=max([int(q['id'][1:]) for q in oldp]+[-1])+1
+for p in puz:
+    k=p['fen']+'|'+p['played']
+    if oid[k]: p['id']=oid[k].pop(0)
+    else: p['id']='p'+str(nxt); nxt+=1
 print(len(puz),collections.Counter(p['fam'] for p in puz))
 ENDS=json.loads(open(S+'/data/ends.json').read()) if False else None
 oldjs=open('app/data.js').read()

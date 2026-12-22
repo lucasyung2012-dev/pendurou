@@ -27,6 +27,11 @@ def an(r):
     r2={k:r[k] for k in ['t','side','out','how','eco','rating','orating','url']}; r2['errs']=out; r2['plies']=ply
     return r2
 if __name__=='__main__':
-    with mp.Pool(4) as p: res=p.map(an,rows)
+    import os
+    old={r['url']:r for r in json.load(open(D+'/engine.json'))} if os.path.exists(D+'/engine.json') else {}
+    todo=[r for r in rows if r['url'] not in old]
+    print('novas para analisar:',len(todo))
+    with mp.Pool(4) as p: new={r['url']:r for r in p.map(an,todo)}
+    res=[old.get(r['url']) or new[r['url']] for r in rows]
     json.dump(res,open(D+'/engine.json','w'))
     print('done',len(res))
