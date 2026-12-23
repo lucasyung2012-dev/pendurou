@@ -4,19 +4,20 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const path = require('path');
 const PORT = 8765, APP = path.join(__dirname, '..', 'app');
-const TABS = ['inicio', 'aberturas', 'erros', 'robo', 'analisar', 'finais'];
+const TABS = ['inicio', 'ultima', 'aberturas', 'erros', 'robo', 'analisar', 'finais'];
 (async () => {
   const srv = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: APP, stdio: 'ignore' });
   await new Promise(r => setTimeout(r, 800));
   const fails = [];
   const b = await chromium.launch();
   try {
-    const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+    // o Lichess recusa o navegador 'headless': usamos o de um iPhone
+    const p = await b.newPage({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
     p.on('pageerror', e => fails.push('erro de JS: ' + e.message));
     await p.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'load' });
     for (const t of TABS) {
       await p.evaluate(h => { location.hash = h; }, t);
-      await p.waitForTimeout(t === 'robo' || t === 'analisar' ? 2500 : 700);
+      await p.waitForTimeout(t === 'robo' || t === 'analisar' ? 2500 : t === 'ultima' ? 4000 : 700);
       const s = await p.evaluate(id => { const e = document.getElementById('tab-' + id); return e ? { on: e.classList.contains('on'), txt: e.innerText.trim().length, w: document.documentElement.scrollWidth } : null; }, t);
       if (!s) fails.push(`aba ${t}: não existe`);
       else if (!s.on) fails.push(`aba ${t}: não abriu`);

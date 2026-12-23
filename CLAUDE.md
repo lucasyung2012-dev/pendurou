@@ -8,12 +8,13 @@ No ar em https://lucasyung2012-dev.github.io/pendurou/ (GitHub Pages, da branch 
 - App: HTML + JS puro, sem build. `cd app && python3 -m http.server 8000` e abrir http://localhost:8000
 - Teste rápido: `node tests/smoke.js` (abre todas as abas em 390×844, falha em erro de JS, aba vazia ou largura passando do celular, e testa o Stockfish). Rodar antes de todo commit que mexe em `app/`.
 - Dados: os scripts em `scripts/` geram `app/data.js`, `openings.js`, `course.js`, `eco.js`, `rating.js`, `robo.js` (passo a passo no README). Precisam de `pip install chess`, Stockfish em `/usr/games/stockfish` e dados brutos em `work/` (fora do Git, é o scratchpad da sessão e some).
+- O Lichess recusa navegador "headless" e curl sem User-Agent (responde 404): nos testes usar o User-Agent de iPhone (já está em `tests/smoke.js`).
 - Partidas novas: `python3 scripts/lichess.py` (Lichess) e `scripts/baixar.sh lucasyung12` (chess.com).
 
 ## Estrutura
 - `app/index.html` (CSS + telas), `app/app.js` (toda a lógica), `app/chess.js` (regras), `app/stockfish.*` (motor no Web Worker).
 - Arquivos gerados (não editar à mão): `data.js` (erros e peças), `openings.js`, `course.js` (aulas), `eco.js` (nomes de abertura), `rating.js`, `robo.js`. Os dois últimos e `eco.js` são carregados só quando a aba abre.
-- Abas: `#inicio`, `#aberturas`, `#erros`, `#robo`, `#analisar`, `#finais` (troca por `location.hash`).
+- Abas: `#inicio`, `#ultima` (Minha última partida, vem do cartão do Início), `#aberturas`, `#erros`, `#robo`, `#analisar`, `#finais` (troca por `location.hash`).
 - Progresso do Lucas fica no `localStorage` do navegador (Safari e app da tela de início têm progresso separado).
 
 ## Convenções

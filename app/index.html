@@ -360,6 +360,15 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 .g-best i{color:#22b07d}.g-good i{color:#5fb3e0}.g-inacc i{color:#e6b422}.g-mist i{color:#ff8a3d}.g-blun i{color:#e5483a}
 .rb-mom .ok{color:var(--good);font-weight:600}.rb-mom .tag{margin-left:6px;vertical-align:2px}
 .tile.wide{grid-column:1/-1}.ti.t5{background:linear-gradient(135deg,#7b61ff,#4a8bff)}
+.tile.ult{grid-column:1/-1;grid-template-columns:auto 1fr auto;align-items:center;column-gap:12px;background:linear-gradient(135deg,#ff6b4a,#f2553a);border:0;color:#fff}
+.tile.ult b{margin:0;color:#fff}.tile.ult small{color:rgba(255,255,255,.88)}.tile.ult .ti{background:rgba(255,255,255,.2)}.tile.ult .go{font:700 22px Sora,sans-serif}
+.u-head{display:grid;gap:4px}.u-head b{font:800 20px Sora,sans-serif}.u-head.w>b{color:var(--good)}.u-head.l>b{color:var(--bad)}
+.u-acc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.u-acc div{background:var(--soft);border-radius:12px;padding:8px 10px;display:grid}
+.u-acc b{font:800 26px Sora,sans-serif}.u-acc span{font-size:12px;color:var(--mute)}.u-acc .me{outline:2px solid var(--acc)}
+.u-gr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px;text-align:center}.u-gr div{display:grid;background:var(--soft);border-radius:10px;padding:6px 2px}
+.u-gr b{font:800 18px Sora,sans-serif}.u-gr i{font-style:normal;font-weight:800}.u-gr span{font-size:11px;color:var(--mute)}
+.u-bar{height:8px;border-radius:8px;background:var(--soft);overflow:hidden;margin-top:10px}.u-bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.u-tip{background:light-dark(#fff4e0,#3a2e14);border-radius:12px;padding:12px 14px}.u-tip b{display:block;margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -385,6 +394,7 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 </div>
 <div id="revHome"></div>
 <div class="tiles">
+ <a class="tile ult" href="#ultima" style="--i:0"><span class="ti"><svg viewBox="0 0 24 24"><path d="M5 20h14M7 20l1-6h8l1 6M9 14V9a3 3 0 0 1 6 0v5M12 3v3"/></svg></span><span><b>Minha última partida</b><br><small>Precisão, erros e o que treinar, direto do Lichess</small></span><span class="go">›</span></a>
  <a class="tile" href="#aberturas" style="--i:0"><span class="ti t1"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/></svg></span><b>Aberturas</b><small>Aulas e prática</small></a>
  <a class="tile" href="#erros" style="--i:1"><span class="ti t2"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></span><b>Seus erros</b><small id="tErr">das suas partidas</small></a>
  <a class="tile" href="#finais" style="--i:2"><span class="ti t3"><svg viewBox="0 0 24 24"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg></span><b>Finais</b><small>8 finais essenciais</small></a>
@@ -416,6 +426,7 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 <div class="fbar" id="fBar"></div>
 <div class="slot" id="slotE"></div>
 </section>
+<section class="tab" id="tab-ultima"><div class="slot" id="slotU"></div></section>
 <section class="tab" id="tab-robo"><div class="slot" id="slotR"></div></section>
 <section class="tab" id="tab-analisar"><div class="slot" id="slotA"></div></section>
 <section class="tab" id="tab-finais"><div class="fbar" id="fEnd"></div><div class="slot" id="slotF"></div></section>
