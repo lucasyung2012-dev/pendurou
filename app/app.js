@@ -1364,7 +1364,7 @@ function coach() {
 }
 // explica um erro em português simples: o que aconteceu e o que era melhor
 function explain(x) {
-  const { fen, mv, pre, post, k } = x, me = R.me;
+  const { fen, mv, pre, post, k } = x, me = x.me || R.me, who = x.who || 'o robô';
   const g1 = new Chess(fen); g1.move(mv);
   const best = pre[0].pv[0], bestSan = sanOf(fen, best), bm = new Chess(fen).move(uci(best));
   const rep = post && post[0] ? post[0].pv[0] : null, repSan = rep ? sanOf(g1.fen(), rep) : null, rm = rep ? new Chess(g1.fen()).move(uci(rep)) : null;
@@ -1381,10 +1381,12 @@ function explain(x) {
   }
   if (!why && pre[0].mate !== null && pre[0].mate > 0) { tag = 'mate'; why = `Você tinha mate em ${pre[0].mate}, começando com ${bestSan}, e jogou ${mv.san}.`; }
   if (!why && bm && bm.captured && VAL[bm.captured] >= 3) { tag = 'ganhe'; why = `${bestSan} capturava ${pn(bm.captured)} em ${bm.to}. Você jogou ${mv.san} e deixou passar.`; }
+  if (!why && bm && bm.captured && !mv.captured) { tag = 'ganhe'; why = `${bestSan} capturava ${pn(bm.captured)} em ${bm.to} de graça. Você jogou ${mv.san} e deixou passar.`; }
+  if (!why && rm && rm.captured && VAL[rm.captured] >= 3) tag = 'pendurou';
   if (!why && rm && rm.captured) why = `Depois de ${mv.san}, ele ganha ${pn(rm.captured)} em ${rm.to} com ${repSan}.`;
   if (!why && rm && rm.san.includes('+')) why = `Depois de ${mv.san}, ele dá xeque com ${repSan} e a posição dele melhora muito.`;
-  if (!why) why = `${mv.san} deu a vantagem para o robô${rep ? `: agora ele joga ${repSan}` : ''}. Antes de jogar, pergunte: o que ele ameaça?`;
-  if (bm && bm.captured && VAL[bm.captured] >= 3) fix = `${bestSan} captura ${pn(bm.captured)} em ${bm.to}.`;
+  if (!why) why = `${mv.san} deu a vantagem para ${who}${rep ? `: agora ele joga ${repSan}` : ''}. Antes de jogar, pergunte: o que ele ameaça?`;
+  if (bm && bm.captured && (VAL[bm.captured] >= 3 || !mv.captured)) fix = `${bestSan} captura ${pn(bm.captured)} em ${bm.to}.`;
   else if (bm && hb.some(h => h.sq === bm.from)) fix = `${bestSan} tira ${pn(bm.piece)} de ${bm.from}, onde ${ART[bm.piece] === 'a' ? 'ela seria capturada' : 'ele seria capturado'}.`;
   else if (pre[0].mate !== null && pre[0].mate > 0) fix = `${bestSan} começa o mate.`;
   else fix = `${bestSan} era o lance mais forte. Sequência: ${pvSan(fen, pre[0].pv, 4).join(' ')}.`;
@@ -1414,22 +1416,146 @@ function coachShow() {
   const h = R.g.history({ verbose: true }), lm = h[h.length - 1]; last = lm ? { from: lm.from, to: lm.to } : null; draw();
 }
 
+// ---------- Minha última partida: baixa do Lichess e explica ----------
+// Se o Lichess já analisou a partida, usa a precisão e os erros dele. Se não, o Stockfish do app analisa aqui.
+const UKEY = 'pendurou-ultima';
+let U = null, uBusy = false;
+const wcp = l => { const v = l.mate != null ? (l.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, l.cp)); return v; };  // centésimos, limite de 1000 como o Lichess
+const movAcc = d => Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * d) - 3.166924740191411 + 1));
+function gameAcc(list) { if (!list.length) return null; const m = list.reduce((a, b) => a + b, 0) / list.length, h = list.length / list.reduce((a, b) => a + 1 / Math.max(b, 1), 0); return Math.round((m + h) / 2); }
+async function ultimaTab(force) {
+  sb = null; sbBusy = false; onSq = null;
+  if (!force && U && !uBusy) return ultimaShow();
+  if (uBusy) return;
+  reset(); onMove = null; draw();
+  panel.innerHTML = '<div class="box">Buscando sua última partida no Lichess…</div>';
+  let g;
+  try {
+    const r = await fetch(`https://lichess.org/api/games/user/${LIUSER}?max=1&evals=true&accuracy=true&opening=true&clocks=false`, { headers: { Accept: 'application/x-ndjson' } });
+    if (!r.ok) throw r.status;
+    g = JSON.parse((await r.text()).split('\n').find(l => l.trim()));
+  } catch (e) {
+    let old = null; try { old = JSON.parse(localStorage.getItem(UKEY) || 'null'); } catch (e2) {}
+    if (old) { U = old; return ultimaShow('Sem internet agora: mostrando a última análise salva.'); }
+    panel.innerHTML = '<div class="box">Não consegui falar com o Lichess. Confira a internet e tente de novo.</div><div class="acts"><button class="btn p" id="uAg">Tentar de novo</button></div>';
+    $('uAg').onclick = () => ultimaTab(true); return;
+  }
+  if (!g) { panel.innerHTML = `<div class="box">Nenhuma partida encontrada no Lichess (${LIUSER}).</div>`; return; }
+  let old = null; try { old = JSON.parse(localStorage.getItem(UKEY) || 'null'); } catch (e) {}
+  if (!force && old && old.id === g.id && (old.src === 'li' || !g.analysis)) { U = old; return ultimaShow(); }
+  uBusy = true;
+  try { await ultimaBuild(g); } finally { uBusy = false; }
+  try { localStorage.setItem(UKEY, JSON.stringify(U)); } catch (e) {}
+  if (location.hash.startsWith('#ultima')) ultimaShow();
+}
+async function ultimaBuild(g) {
+  const me = ((g.players.white.user || {}).id === LIUSER.toLowerCase()) ? 'w' : 'b', opc = me === 'w' ? 'black' : 'white', myc = me === 'w' ? 'white' : 'black';
+  const sans = (g.moves || '').split(' ').filter(Boolean), c = new Chess(), fens = [c.fen()];
+  for (const m of sans) { if (!c.move(m)) break; fens.push(c.fen()); }
+  const n = fens.length - 1, ev = new Array(n + 1);  // avaliação de cada posição, do ponto de vista das brancas
+  const end = f => { const x = new Chess(f); return x.in_checkmate() ? (x.turn() === 'w' ? { cp: null, mate: -0.5 } : { cp: null, mate: 0.5 }) : x.game_over() ? { cp: 0, mate: null } : null; };
+  const an = [];  // linhas do Stockfish (do lado que joga) para as posições que o coach usa
+  const prog = (i) => { const b = $('uProg'); if (b) b.style.width = Math.round(100 * i / (n + 1)) + '%'; };
+  const src = g.analysis && g.analysis.length >= n - 1 ? 'li' : 'app';
+  if (src === 'li') {
+    ev[0] = { cp: 20, mate: null };
+    for (let i = 1; i <= n; i++) { const a = g.analysis[i - 1] || {}; ev[i] = end(fens[i]) || (a.mate != null ? { cp: null, mate: a.mate } : { cp: a.eval || 0, mate: null }); }
+  } else {
+    panel.innerHTML = `<div class="box"><b>O Lichess ainda não analisou essa partida.</b><p class="small">O Stockfish do app está analisando agora, lance por lance (uns ${Math.max(1, Math.round(n * 0.6 / 60))} min).</p><div class="u-bar"><i id="uProg"></i></div></div>`;
+    for (let i = 0; i <= n; i++) {
+      const e = end(fens[i]);
+      if (e) ev[i] = e;
+      else { const info = await sfGo(fens[i], 12); const t = new Chess(fens[i]).turn(), s = t === 'w' ? 1 : -1; an[i] = info ? [info] : null; ev[i] = info ? (info.mate != null ? { cp: null, mate: info.mate * s } : { cp: info.cp * s, mate: null }) : { cp: 0, mate: null }; }
+      prog(i + 1);
+    }
+  }
+  // perda de cada lance (em % de chance de ganhar) e precisão
+  const pov = (i, col) => { const v = wcp(ev[i]); return col === 'w' ? v : -v; };
+  const moves = [], acc = { w: [], b: [] }, cnt = { w: { inacc: 0, mist: 0, blun: 0 }, b: { inacc: 0, mist: 0, blun: 0 } };
+  for (let k = 0; k < n; k++) {
+    const col = k % 2 ? 'b' : 'w', before = 100 * wp(pov(k, col)), after = 100 * wp(pov(k + 1, col)), d = Math.max(0, before - after);
+    acc[col].push(movAcc(d));
+    const j = src === 'li' && g.analysis[k] && g.analysis[k].judgment ? { Inaccuracy: 'inacc', Mistake: 'mist', Blunder: 'blun' }[g.analysis[k].judgment.name] : (d >= 15 ? 'blun' : d >= 10 ? 'mist' : d >= 5 ? 'inacc' : null);
+    if (j) cnt[col][j]++;
+    moves.push({ k, col, d, j });
+  }
+  const P = g.players, liAcc = c2 => P[c2].analysis && P[c2].analysis.accuracy != null ? P[c2].analysis.accuracy : null;
+  const myAcc = src === 'li' && liAcc(myc) != null ? liAcc(myc) : gameAcc(acc[me]), opAcc = src === 'li' && liAcc(opc) != null ? liAcc(opc) : gameAcc(acc[me === 'w' ? 'b' : 'w']);
+  // os momentos que decidiram: meus 3 piores lances (erro ou erro grave)
+  const key = moves.filter(x => x.col === me && (x.j === 'mist' || x.j === 'blun')).sort((a, b) => b.d - a.d).slice(0, 3).sort((a, b) => a.k - b.k);
+  if (src === 'li' && key.length) panel.innerHTML = '<div class="box">Preparando a explicação dos seus erros…<div class="u-bar"><i id="uProg" style="width:40%"></i></div></div>';
+  const moms = [];
+  for (const x of key) {
+    for (const i of [x.k, x.k + 1]) if (!an[i] && !end(fens[i])) { const info = await sfGo(fens[i], 14); an[i] = info ? [info] : null; }
+    const pre = an[x.k]; if (!pre || !pre[0] || !pre[0].pv.length) continue;
+    const mv = new Chess(fens[x.k]).move(sans[x.k]);
+    const m = explain({ k: x.k, fen: fens[x.k], mv, pre, post: an[x.k + 1], loss: x.d / 100, c: x.j, me, who: 'ele' });
+    const dt = new Date(g.createdAt || Date.now());
+    Object.assign(m.pz, { url: 'https://lichess.org/' + g.id, robo: false, date: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}` }); moms.push(m);
+  }
+  // fase onde você mais perdeu
+  const ph = { abertura: 0, meio: 0, final: 0 };
+  moves.filter(x => x.col === me).forEach(x => ph[PH(fens[x.k], x.k)] += x.d);
+  const res = g.winner ? (g.winner === myc ? 'w' : 'l') : 'd';
+  const why = { mate: 'xeque-mate', resign: 'desistência', outoftime: 'tempo', timeout: 'abandono', draw: 'acordo', stalemate: 'afogamento', repetition: 'repetição' }[g.status] || '';
+  U = { id: g.id, src, me, res, why, sans, fens, myAcc, opAcc, cnt: cnt[me], opName: (P[opc].user || {}).name || 'Adversário', opR: P[opc].rating, myR: P[myc].rating, myD: P[myc].ratingDiff,
+    opening: (g.opening || {}).name || '', speed: g.speed, t: Math.round((g.lastMoveAt || g.createdAt) / 1000), moms, ph };
+}
+const UTIP = {
+  pendurou: ['Antes de cada lance: ele captura de graça?', 'Olhe a casa para onde a peça vai e as peças que ficaram para trás. Se alguma ficou sem defesa, mude o lance.'],
+  ganhe: ['Ele deixou peça de graça? Pegue!', 'Antes de jogar, olhe todas as capturas que você tem. Às vezes o adversário deixa peça ou peão sem defesa.'],
+  mate: ['Procure xeques primeiro', 'Antes de jogar, olhe todos os seus xeques. Às vezes um deles é mate.'],
+  mateado: ['Cuidado com o seu rei', 'Antes de jogar, pergunte: ele tem algum xeque perigoso? Deixe uma saída para o rei.'],
+  tatica: ['Olhe a resposta dele', 'Antes de jogar, pergunte: "o que ele faz depois disso?". Procure garfos e ataques duplos.'],
+};
+function ultimaShow(note) {
+  const u = U, c = u.cnt, me = u.me;
+  const big = u.moms.map(m => m.tag).reduce((a, t) => (a[t] = (a[t] || 0) + 1, a), {}), top = Object.keys(big).sort((a, b) => big[b] - big[a])[0];
+  const worst = Object.keys(u.ph).sort((a, b) => u.ph[b] - u.ph[a])[0];
+  const tip = top ? UTIP[top] : u.ph[worst] > 15 ? ['Partida limpa!', `Você não teve erro grande. Onde mais perdeu foi ${{ abertura: 'na abertura', meio: 'no meio do jogo', final: 'no final' }[worst]}: dá para treinar isso.`] : ['Partida limpa!', 'Nenhum erro grande. Continue pensando antes de cada lance.'];
+  const d = new Date(u.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const diff = u.myD != null ? ` (${u.myD >= 0 ? '+' : ''}${u.myD})` : '';
+  panel.innerHTML = `
+    ${note ? `<p class="small">${esc(note)}</p>` : ''}
+    <div class="box u-head ${u.res}"><b>${{ w: 'Vitória! 🎉', l: 'Derrota', d: 'Empate' }[u.res]}${u.why ? ' por ' + esc(u.why) : ''}</b>
+      <span>De ${me === 'w' ? 'brancas' : 'pretas'} contra ${esc(u.opName)} (${u.opR || '?'}) · ${u.sans.length ? Math.ceil(u.sans.length / 2) : 0} lances · ${d}</span>
+      ${u.opening ? `<span class="small">${esc(u.opening)}</span>` : ''}
+      ${u.myR ? `<span class="small">Sua nota: ${u.myR + (u.myD || 0)}${diff}</span>` : ''}
+      <div class="u-acc"><div class="me"><b>${u.myAcc ?? '–'}%</b><span>sua precisão</span></div><div><b>${u.opAcc ?? '–'}%</b><span>dele</span></div></div>
+      <div class="u-gr"><div class="g-inacc"><b>${c.inacc}</b><i>?!</i><span>Imprecisões</span></div><div class="g-mist"><b>${c.mist}</b><i>?</i><span>Erros</span></div><div class="g-blun"><b>${c.blun}</b><i>??</i><span>Erros graves</span></div></div>
+      <span class="small">${u.src === 'li' ? 'Números da análise do próprio Lichess.' : 'O Lichess não tinha analisado: números calculados pelo app (podem ser um pouco diferentes dos do Lichess).'}</span></div>
+    <h3 class="sec">${u.moms.length ? (u.moms.length === 1 ? 'O momento que mais custou' : `Os ${u.moms.length} momentos que mais custaram`) : 'Seus erros'}</h3>
+    ${u.moms.length ? u.moms.map((m, i) => `<div class="res x rb-mom"><b>${esc(m.n)} <span class="tag a">${TIPO[m.tag]}</span></b><p>${esc(m.why)}</p><p class="ok">✓ ${esc(m.fix)}</p><button data-m="${i}">Ver no tabuleiro</button></div>`).join('') : '<div class="box">Nenhum erro grande nesta partida. Muito bem! 👏</div>'}
+    <div class="u-tip"><b>💡 ${esc(tip[0])}</b>${esc(tip[1])}</div>
+    <div class="acts">${u.moms.length ? '<button class="btn p" id="uTr">Treinar</button>' : ''}<button class="btn" id="uAn">Analisar</button><button class="btn" id="uRe">Atualizar</button></div>`;
+  const showM = i => {
+    const m = u.moms[i], p = m.pz; reset(p.fen, me === 'b'); const a = game.move(p.played); last = { from: a.from, to: a.to };
+    arrows = [[p.ba[0], p.ba[1], 'var(--good)']].concat(p.oa ? [[p.oa[0], p.oa[1], 'var(--bad)']] : []); marks = p.hang ? { [p.hang]: 'hang' } : {}; draw();
+  };
+  panel.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { showM(+b.dataset.m); boardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  if ($('uTr')) $('uTr').onclick = () => { const list = u.moms.map(m => Object.assign({}, m.pz, { id: 'u' + u.id + '_' + m.k })); puzzleStart(() => list); };
+  $('uAn').onclick = () => { A.start = null; A.moves = u.sans.slice(); A.i = 0; A.cache = {}; A.flipped = me === 'b'; A.editing = false; location.hash = '#analisar'; };
+  $('uRe').onclick = () => ultimaTab(true);
+  if (u.moms.length) showM(0); else { reset(u.fens[u.fens.length - 1], me === 'b'); onMove = null; draw(); }
+}
+
 // para os testes automáticos
 window.__rb = { get R() { return R; }, get game() { return game; }, get my() { return R && !R.over && onMove === roboMove && game.turn() === R.me; }, roboMove, robo, PUZ };
 // ---------- abas ----------
 const trainer = $('trainer');
 function route() {
   let [t, sub] = location.hash.slice(1).split('/'); if (!$('tab-' + t)) t = 'inicio';
-  const ORD = ['inicio', 'aberturas', 'erros', 'finais', 'robo', 'analisar'], prev = document.body.dataset.tab;
+  const ORD = ['inicio', 'ultima', 'aberturas', 'erros', 'finais', 'robo', 'analisar'], prev = document.body.dataset.tab;
   const dir = prev && prev !== t ? (ORD.indexOf(t) > ORD.indexOf(prev) ? 'fromR' : 'fromL') : prev === t && sub ? 'fromR' : '';
   document.body.dataset.tab = t;
   document.querySelectorAll('section.tab').forEach(s => { const on = s.id === 'tab-' + t; s.classList.toggle('on', on); s.classList.remove('fromR', 'fromL'); if (on && dir) { void s.offsetWidth; s.classList.add(dir); } });
   $('sheet').hidden = true;
-  document.querySelectorAll('#nav a').forEach(a => a.dataset.t === t ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('#nav a').forEach(a => a.dataset.t === (t === 'ultima' ? 'inicio' : t) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   sb = null; sbBusy = false; onSq = null; clearTimeout(timer); scrollTo(0, 0);
   if (t !== 'analisar') sfStopLive();
   if (t === 'analisar') return anTab();
   if (t === 'robo') return roboTab();
+  if (t === 'ultima') { $('slotU').appendChild(trainer); trainer.hidden = false; return ultimaTab(); }
   if (t === 'aberturas') { if (sub === 'revisao') startReview(); else if (sub && opById[sub]) opView(sub); else libView(); return; }
   if (t === 'erros') { $('slotE').appendChild(trainer); trainer.hidden = false; return errosTab(); }
   if (t === 'finais') { $('slotF').appendChild(trainer); trainer.hidden = false; return finaisTab(); }
