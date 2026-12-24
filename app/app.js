@@ -32,6 +32,7 @@ function mini(boardFen, asBlack) {
 
 // ---------- board ----------
 const boardEl = $('board'), arrowsEl = $('arrows'), panel = $('panel');
+let badge = null;  // [casa, símbolo, cor] do selo do lance
 let game = new Chess(), flip = false, sel = null, last = null, marks = {}, arrows = [], onMove = null, onSq = null, timer = null;
 const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
 function key4(g) {
@@ -49,7 +50,7 @@ function drawArrows() {
     const ex = x2 - ux * 30, ey = y2 - uy * 30, sx = x1 + ux * 22, sy = y1 + uy * 22;
     const px = -uy, py = ux, hx = x2 - ux * 8, hy = y2 - uy * 8;
     return `<g opacity=".88"><line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${c}" stroke-width="18" stroke-linecap="round"/><polygon points="${hx},${hy} ${ex + px * 26},${ey + py * 26} ${ex - px * 26},${ey - py * 26}" fill="${c}"/></g>`;
-  }).join('');
+  }).join('') + (badge ? (([x, y]) => `<g class="bdg" style="transform-origin:${x + 38}px ${y - 38}px"><circle cx="${x + 38}" cy="${y - 38}" r="25" fill="${badge[2]}" stroke="#fff" stroke-width="5"/><text x="${x + 38}" y="${y - 29}" text-anchor="middle" font-family="Sora,sans-serif" font-weight="800" font-size="${badge[1].length > 1 ? 24 : 28}" fill="#fff">${badge[1]}</text></g>`)(xy(badge[0])) : '');
 }
 function draw() {
   const F = 'abcdefgh'; let h = ''; const dz = dangerMarks();
@@ -106,7 +107,7 @@ function runAnim() {
   g.addEventListener('transitionend', done, { once: true }); setTimeout(done, 400);
 }
 const sqOf = (fen, san) => new Chess(fen).move(san);
-function reset(fen, asBlack) { game = fen ? new Chess(fen) : new Chess(); flip = asBlack; sel = null; last = null; marks = {}; arrows = []; anim = null; }
+function reset(fen, asBlack) { game = fen ? new Chess(fen) : new Chess(); flip = asBlack; sel = null; last = null; marks = {}; arrows = []; anim = null; badge = null; }
 const sideName = c => c === 'w' ? 'Brancas' : 'Pretas';
 function status(main, sub, cls) { const s = $('st'); if (s) { s.className = 'status ' + (cls || ''); s.innerHTML = `<i></i><div>${main}${sub ? `<small>${sub}</small>` : ''}</div>`; } }
 // folha que sobe de baixo, para escolher uma opção sem ocupar a tela
@@ -1416,13 +1417,18 @@ function coachShow() {
   const h = R.g.history({ verbose: true }), lm = h[h.length - 1]; last = lm ? { from: lm.from, to: lm.to } : null; draw();
 }
 
-// ---------- Minha última partida: baixa do Lichess e explica ----------
-// Se o Lichess já analisou a partida, usa a precisão e os erros dele. Se não, o Stockfish do app analisa aqui.
-const UKEY = 'pendurou-ultima';
-let U = null, uBusy = false;
-const wcp = l => { const v = l.mate != null ? (l.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, l.cp)); return v; };  // centésimos, limite de 1000 como o Lichess
+// ---------- Minha última partida: baixa do Lichess e revisa lance a lance ----------
+// Se o Lichess já analisou a partida, usa a precisão, os erros e as avaliações dele. Se não, o Stockfish do app analisa aqui.
+const UKEY = 'pendurou-ultima-2';
+let U = null, uBusy = false, uI = 0;
+const wcp = l => l.mate != null ? (l.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, l.cp));  // centésimos, limite de 1000 como o Lichess
 const movAcc = d => Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * d) - 3.166924740191411 + 1));
 function gameAcc(list) { if (!list.length) return null; const m = list.reduce((a, b) => a + b, 0) / list.length, h = list.length / list.reduce((a, b) => a + 1 / Math.max(b, 1), 0); return Math.round((m + h) / 2); }
+// tipos de lance, do melhor para o pior
+const UC = {
+  book: ['Teoria', '📖', '#a88865'], best: ['Melhor', '★', '#22b07d'], exc: ['Excelente', '👍', '#5fb35f'], good: ['Bom', '✓', '#5fa3c9'],
+  inacc: ['Imprecisão', '?!', '#e6b422'], mist: ['Erro', '?', '#ff8a3d'], blun: ['Erro grave', '??', '#e5483a'],
+};
 async function ultimaTab(force) {
   sb = null; sbBusy = false; onSq = null;
   if (!force && U && !uBusy) return ultimaShow();
@@ -1436,70 +1442,76 @@ async function ultimaTab(force) {
     g = JSON.parse((await r.text()).split('\n').find(l => l.trim()));
   } catch (e) {
     let old = null; try { old = JSON.parse(localStorage.getItem(UKEY) || 'null'); } catch (e2) {}
-    if (old) { U = old; return ultimaShow('Sem internet agora: mostrando a última análise salva.'); }
+    if (old) { U = old; uI = U.sans.length; return ultimaShow('Sem internet agora: mostrando a última análise salva.'); }
     panel.innerHTML = '<div class="box">Não consegui falar com o Lichess. Confira a internet e tente de novo.</div><div class="acts"><button class="btn p" id="uAg">Tentar de novo</button></div>';
     $('uAg').onclick = () => ultimaTab(true); return;
   }
   if (!g) { panel.innerHTML = `<div class="box">Nenhuma partida encontrada no Lichess (${LIUSER}).</div>`; return; }
   let old = null; try { old = JSON.parse(localStorage.getItem(UKEY) || 'null'); } catch (e) {}
-  if (!force && old && old.id === g.id && (old.src === 'li' || !g.analysis)) { U = old; return ultimaShow(); }
+  if (!force && old && old.id === g.id && (old.src === 'li' || !g.analysis)) { U = old; uI = U.sans.length; return ultimaShow(); }
   uBusy = true;
   try { await ultimaBuild(g); } finally { uBusy = false; }
   try { localStorage.setItem(UKEY, JSON.stringify(U)); } catch (e) {}
+  uI = U.sans.length;
   if (location.hash.startsWith('#ultima')) ultimaShow();
 }
 async function ultimaBuild(g) {
   const me = ((g.players.white.user || {}).id === LIUSER.toLowerCase()) ? 'w' : 'b', opc = me === 'w' ? 'black' : 'white', myc = me === 'w' ? 'white' : 'black';
   const sans = (g.moves || '').split(' ').filter(Boolean), c = new Chess(), fens = [c.fen()];
   for (const m of sans) { if (!c.move(m)) break; fens.push(c.fen()); }
-  const n = fens.length - 1, ev = new Array(n + 1);  // avaliação de cada posição, do ponto de vista das brancas
+  sans.length = fens.length - 1;
+  const n = sans.length, ev = new Array(n + 1);  // avaliação de cada posição, do ponto de vista das brancas
   const end = f => { const x = new Chess(f); return x.in_checkmate() ? (x.turn() === 'w' ? { cp: null, mate: -0.5 } : { cp: null, mate: 0.5 }) : x.game_over() ? { cp: 0, mate: null } : null; };
-  const an = [];  // linhas do Stockfish (do lado que joga) para as posições que o coach usa
-  const prog = (i) => { const b = $('uProg'); if (b) b.style.width = Math.round(100 * i / (n + 1)) + '%'; };
+  const an = [];  // linhas do Stockfish (do lado que joga)
   const src = g.analysis && g.analysis.length >= n - 1 ? 'li' : 'app';
   if (src === 'li') {
     ev[0] = { cp: 20, mate: null };
     for (let i = 1; i <= n; i++) { const a = g.analysis[i - 1] || {}; ev[i] = end(fens[i]) || (a.mate != null ? { cp: null, mate: a.mate } : { cp: a.eval || 0, mate: null }); }
   } else {
-    panel.innerHTML = `<div class="box"><b>O Lichess ainda não analisou essa partida.</b><p class="small">O Stockfish do app está analisando agora, lance por lance (uns ${Math.max(1, Math.round(n * 0.6 / 60))} min).</p><div class="u-bar"><i id="uProg"></i></div></div>`;
+    panel.innerHTML = `<div class="box"><b>O Lichess ainda não analisou essa partida.</b><p class="small">O Stockfish do app está analisando agora, lance por lance.</p><div class="u-bar"><i id="uProg"></i></div></div>`;
     for (let i = 0; i <= n; i++) {
       const e = end(fens[i]);
       if (e) ev[i] = e;
-      else { const info = await sfGo(fens[i], 12); const t = new Chess(fens[i]).turn(), s = t === 'w' ? 1 : -1; an[i] = info ? [info] : null; ev[i] = info ? (info.mate != null ? { cp: null, mate: info.mate * s } : { cp: info.cp * s, mate: null }) : { cp: 0, mate: null }; }
-      prog(i + 1);
+      else { const info = await sfGo(fens[i], 12); const s = new Chess(fens[i]).turn() === 'w' ? 1 : -1; an[i] = info ? [info] : null; ev[i] = info ? (info.mate != null ? { cp: null, mate: info.mate * s } : { cp: info.cp * s, mate: null }) : { cp: 0, mate: null }; }
+      const b = $('uProg'); if (b) b.style.width = Math.round(100 * (i + 1) / (n + 1)) + '%';
     }
   }
-  // perda de cada lance (em % de chance de ganhar) e precisão
+  // cada lance: quanto perdeu (em % de chance de ganhar), tipo e melhor lance
   const pov = (i, col) => { const v = wcp(ev[i]); return col === 'w' ? v : -v; };
-  const moves = [], acc = { w: [], b: [] }, cnt = { w: { inacc: 0, mist: 0, blun: 0 }, b: { inacc: 0, mist: 0, blun: 0 } };
+  const book = (g.opening && g.opening.ply) || 0, plies = [], acc = { w: [], b: [] }, cnt = { w: {}, b: {} };
   for (let k = 0; k < n; k++) {
     const col = k % 2 ? 'b' : 'w', before = 100 * wp(pov(k, col)), after = 100 * wp(pov(k + 1, col)), d = Math.max(0, before - after);
     acc[col].push(movAcc(d));
-    const j = src === 'li' && g.analysis[k] && g.analysis[k].judgment ? { Inaccuracy: 'inacc', Mistake: 'mist', Blunder: 'blun' }[g.analysis[k].judgment.name] : (d >= 15 ? 'blun' : d >= 10 ? 'mist' : d >= 5 ? 'inacc' : null);
-    if (j) cnt[col][j]++;
-    moves.push({ k, col, d, j });
+    const mv = new Chess(fens[k]).move(sans[k]);
+    let best = null;
+    if (src === 'li' && g.analysis[k] && g.analysis[k].best) best = g.analysis[k].best;
+    else if (an[k] && an[k][0] && an[k][0].pv.length) best = an[k][0].pv[0];
+    const isBest = best && best === mv.from + mv.to + (mv.promotion || '');
+    const j = src === 'li' ? (g.analysis[k] && g.analysis[k].judgment ? { Inaccuracy: 'inacc', Mistake: 'mist', Blunder: 'blun' }[g.analysis[k].judgment.name] : null)
+      : (d >= 15 ? 'blun' : d >= 10 ? 'mist' : d >= 5 ? 'inacc' : null);
+    const t = k < book && !j ? 'book' : j || (isBest || d < 1 || new Chess(fens[k + 1]).in_checkmate() ? 'best' : d < 2.5 ? 'exc' : 'good');
+    cnt[col][t] = (cnt[col][t] || 0) + 1;
+    plies.push({ t, d: Math.round(d * 10) / 10, best: best && !isBest ? sanOf(fens[k], best) : null, ba: best && !isBest ? [best.slice(0, 2), best.slice(2, 4)] : null });
   }
   const P = g.players, liAcc = c2 => P[c2].analysis && P[c2].analysis.accuracy != null ? P[c2].analysis.accuracy : null;
   const myAcc = src === 'li' && liAcc(myc) != null ? liAcc(myc) : gameAcc(acc[me]), opAcc = src === 'li' && liAcc(opc) != null ? liAcc(opc) : gameAcc(acc[me === 'w' ? 'b' : 'w']);
-  // os momentos que decidiram: meus 3 piores lances (erro ou erro grave)
-  const key = moves.filter(x => x.col === me && (x.j === 'mist' || x.j === 'blun')).sort((a, b) => b.d - a.d).slice(0, 3).sort((a, b) => a.k - b.k);
-  if (src === 'li' && key.length) panel.innerHTML = '<div class="box">Preparando a explicação dos seus erros…<div class="u-bar"><i id="uProg" style="width:40%"></i></div></div>';
-  const moms = [];
+  // os erros que mais custaram (até 3): explicação em português simples
+  const key = plies.map((p, k) => ({ k, ...p })).filter(x => (x.k % 2 ? 'b' : 'w') === me && (x.t === 'mist' || x.t === 'blun')).sort((a, b) => b.d - a.d).slice(0, 3).sort((a, b) => a.k - b.k);
+  if (src === 'li' && key.length) panel.innerHTML = '<div class="box">Preparando a explicação dos seus erros…<div class="u-bar"><i style="width:40%"></i></div></div>';
+  const moms = {};
   for (const x of key) {
     for (const i of [x.k, x.k + 1]) if (!an[i] && !end(fens[i])) { const info = await sfGo(fens[i], 14); an[i] = info ? [info] : null; }
     const pre = an[x.k]; if (!pre || !pre[0] || !pre[0].pv.length) continue;
     const mv = new Chess(fens[x.k]).move(sans[x.k]);
-    const m = explain({ k: x.k, fen: fens[x.k], mv, pre, post: an[x.k + 1], loss: x.d / 100, c: x.j, me, who: 'ele' });
+    const m = explain({ k: x.k, fen: fens[x.k], mv, pre, post: an[x.k + 1], loss: x.d / 100, c: x.t, me, who: 'ele' });
     const dt = new Date(g.createdAt || Date.now());
-    Object.assign(m.pz, { url: 'https://lichess.org/' + g.id, robo: false, date: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}` }); moms.push(m);
+    Object.assign(m.pz, { url: 'https://lichess.org/' + g.id, robo: false, date: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}` });
+    moms[x.k] = { n: m.n, tag: m.tag, why: m.why, fix: m.fix, pz: m.pz };
   }
-  // fase onde você mais perdeu
-  const ph = { abertura: 0, meio: 0, final: 0 };
-  moves.filter(x => x.col === me).forEach(x => ph[PH(fens[x.k], x.k)] += x.d);
   const res = g.winner ? (g.winner === myc ? 'w' : 'l') : 'd';
   const why = { mate: 'xeque-mate', resign: 'desistência', outoftime: 'tempo', timeout: 'abandono', draw: 'acordo', stalemate: 'afogamento', repetition: 'repetição' }[g.status] || '';
-  U = { id: g.id, src, me, res, why, sans, fens, myAcc, opAcc, cnt: cnt[me], opName: (P[opc].user || {}).name || 'Adversário', opR: P[opc].rating, myR: P[myc].rating, myD: P[myc].ratingDiff,
-    opening: (g.opening || {}).name || '', speed: g.speed, t: Math.round((g.lastMoveAt || g.createdAt) / 1000), moms, ph };
+  U = { id: g.id, src, me, res, why, sans, fens, ev: ev.map(wcp), plies, myAcc, opAcc, cnt, moms, opName: (P[opc].user || {}).name || 'Adversário', opR: P[opc].rating,
+    myR: P[myc].rating, myD: P[myc].ratingDiff, opening: (g.opening || {}).name || '', t: Math.round((g.lastMoveAt || g.createdAt) / 1000) };
 }
 const UTIP = {
   pendurou: ['Antes de cada lance: ele captura de graça?', 'Olhe a casa para onde a peça vai e as peças que ficaram para trás. Se alguma ficou sem defesa, mude o lance.'],
@@ -1508,35 +1520,88 @@ const UTIP = {
   mateado: ['Cuidado com o seu rei', 'Antes de jogar, pergunte: ele tem algum xeque perigoso? Deixe uma saída para o rei.'],
   tatica: ['Olhe a resposta dele', 'Antes de jogar, pergunte: "o que ele faz depois disso?". Procure garfos e ataques duplos.'],
 };
+const mvName = k => `${Math.floor(k / 2) + 1}.${k % 2 ? '..' : ''} ${U.sans[k]}`;
+// frase curta de cada lance
+function uSay(k) {
+  const p = U.plies[k], mine = (k % 2 ? 'b' : 'w') === U.me, after = new Chess(U.fens[k + 1]);
+  if (after.in_checkmate()) return mine ? 'Xeque-mate! Você ganhou. 🎉' : 'Xeque-mate. Ele ganhou.';
+  const m = U.moms[k];
+  const bst = p.best ? ` O melhor era ${p.best}.` : '';
+  if (m && !/deu a vantagem/.test(m.why)) return m.why + bst;  // explicação concreta (peça pendurada, garfo, mate…)
+  switch (p.t) {
+    case 'book': return 'Lance de teoria: é o que os bons jogadores jogam aqui.';
+    case 'best': return mine ? 'O melhor lance da posição.' : 'Ele achou o melhor lance.';
+    case 'exc': return 'Excelente: quase tão bom quanto o melhor.';
+    case 'good': return `Bom lance.${bst}`;
+    case 'inacc': return `Imprecisão: não perde nada grande, mas tinha coisa melhor.${bst}`;
+    case 'mist': return mine ? `Erro: deu vantagem para ele.${bst}` : `Erro dele: agora a vantagem é sua.${bst}`;
+    case 'blun': return mine ? `Erro grave: perdeu muita vantagem.${bst}` : `Erro grave dele! Ache o castigo no próximo lance.${bst}`;
+  }
+  return '';
+}
+// gráfico de vantagem: branco em cima, preto embaixo; toque para ir ao lance
+function uGraph() {
+  const v = U.ev, n = v.length - 1, W = 340, H = 76, X = i => (i / Math.max(1, n)) * W, Y = c => H * (1 - wp(c));
+  const line = v.map((c, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(c).toFixed(1)}`).join('');
+  const dots = U.plies.map((p, k) => (p.t === 'mist' || p.t === 'blun') ? `<circle cx="${X(k + 1)}" cy="${Y(v[k + 1])}" r="${(k % 2 ? 'b' : 'w') === U.me ? 5 : 3.5}" fill="${UC[p.t][2]}" stroke="#fff" stroke-width="1.5"/>` : '').join('');
+  return `<svg class="u-gph" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" id="uGph" aria-label="Quem estava ganhando em cada lance">
+    <rect width="${W}" height="${H}" fill="#2b3448"/><path d="${line}L${W},${H}L0,${H}Z" fill="#f4f6fa"/>
+    <line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#9aa6bd" stroke-dasharray="3 3" stroke-width="1"/>${dots}
+    <line id="uCur" x1="${X(uI)}" x2="${X(uI)}" y1="0" y2="${H}" stroke="var(--acc)" stroke-width="2.5"/></svg>`;
+}
+function uGo(i, anim) {
+  const n = U.sans.length; uI = Math.max(0, Math.min(n, i));
+  const k = uI - 1;
+  if (k >= 0 && anim) { reset(U.fens[k], U.me === 'b'); play(U.sans[k]); }
+  else { reset(U.fens[uI], U.me === 'b'); if (k >= 0) { const m = new Chess(U.fens[k]).move(U.sans[k]); last = { from: m.from, to: m.to }; } }
+  onMove = null;
+  const box = $('uNow');
+  if (k < 0) { box.innerHTML = `<div class="u-mv"><span class="u-b" style="background:var(--soft);color:var(--ink)">▶</span><div><b>Posição inicial</b><p>Toque em ▶ para ver lance por lance, ou num erro abaixo para pular direto.</p></div></div>`; }
+  else {
+    const p = U.plies[k], [nm, sym, col] = UC[p.t], mine = (k % 2 ? 'b' : 'w') === U.me, m = new Chess(U.fens[k]).move(U.sans[k]);
+    badge = [m.to, sym, col];
+    if (p.ba && p.t !== 'book' && p.t !== 'best') arrows = [[p.ba[0], p.ba[1], 'var(--good)']];
+    box.innerHTML = `<div class="u-mv"><span class="u-b" style="background:${col}">${sym}</span><div><b>${esc(mvName(k))} <em style="color:${col}">${nm}</em> <small>${mine ? 'você' : 'ele'}</small></b><p>${esc(uSay(k))}</p></div></div>`;
+  }
+  draw();
+  const cur = $('uCur'); if (cur) { const x = (uI / Math.max(1, n)) * 340; cur.setAttribute('x1', x); cur.setAttribute('x2', x); }
+  $('uPrev').disabled = uI === 0; $('uNext').disabled = uI === n;
+}
 function ultimaShow(note) {
-  const u = U, c = u.cnt, me = u.me;
-  const big = u.moms.map(m => m.tag).reduce((a, t) => (a[t] = (a[t] || 0) + 1, a), {}), top = Object.keys(big).sort((a, b) => big[b] - big[a])[0];
-  const worst = Object.keys(u.ph).sort((a, b) => u.ph[b] - u.ph[a])[0];
-  const tip = top ? UTIP[top] : u.ph[worst] > 15 ? ['Partida limpa!', `Você não teve erro grande. Onde mais perdeu foi ${{ abertura: 'na abertura', meio: 'no meio do jogo', final: 'no final' }[worst]}: dá para treinar isso.`] : ['Partida limpa!', 'Nenhum erro grande. Continue pensando antes de cada lance.'];
+  const u = U, me = u.me, op = me === 'w' ? 'b' : 'w';
+  const tags = Object.values(u.moms).map(m => m.tag).reduce((a, t) => (a[t] = (a[t] || 0) + 1, a), {}), top = Object.keys(tags).sort((a, b) => tags[b] - tags[a])[0];
+  const tip = top ? UTIP[top] : ['Partida limpa!', 'Nenhum erro grande. Continue pensando antes de cada lance.'];
   const d = new Date(u.t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const diff = u.myD != null ? ` (${u.myD >= 0 ? '+' : ''}${u.myD})` : '';
+  const errs = u.plies.map((p, k) => ({ k, ...p })).filter(x => (x.k % 2 ? 'b' : 'w') === me && (x.t === 'mist' || x.t === 'blun' || x.t === 'inacc'));
+  const opErr = u.plies.map((p, k) => ({ k, ...p })).filter(x => (x.k % 2 ? 'b' : 'w') === op && (x.t === 'mist' || x.t === 'blun'));
+  const chip = x => `<button class="u-chip" data-k="${x.k}" style="--c:${UC[x.t][2]}"><i>${UC[x.t][1]}</i>${esc(mvName(x.k))}</button>`;
   panel.innerHTML = `
     ${note ? `<p class="small">${esc(note)}</p>` : ''}
+    <div class="box u-rev"><div id="uNow"></div>
+      <div class="nav4 u-nav"><button class="btn" id="uFirst" aria-label="Início">⏮</button><button class="btn" id="uPrev" aria-label="Lance anterior">◀</button><button class="btn p" id="uNext" aria-label="Próximo lance">▶</button><button class="btn" id="uLast" aria-label="Fim">⏭</button></div>
+      ${uGraph()}</div>
     <div class="box u-head ${u.res}"><b>${{ w: 'Vitória! 🎉', l: 'Derrota', d: 'Empate' }[u.res]}${u.why ? ' por ' + esc(u.why) : ''}</b>
-      <span>De ${me === 'w' ? 'brancas' : 'pretas'} contra ${esc(u.opName)} (${u.opR || '?'}) · ${u.sans.length ? Math.ceil(u.sans.length / 2) : 0} lances · ${d}</span>
-      ${u.opening ? `<span class="small">${esc(u.opening)}</span>` : ''}
-      ${u.myR ? `<span class="small">Sua nota: ${u.myR + (u.myD || 0)}${diff}</span>` : ''}
-      <div class="u-acc"><div class="me"><b>${u.myAcc ?? '–'}%</b><span>sua precisão</span></div><div><b>${u.opAcc ?? '–'}%</b><span>dele</span></div></div>
-      <div class="u-gr"><div class="g-inacc"><b>${c.inacc}</b><i>?!</i><span>Imprecisões</span></div><div class="g-mist"><b>${c.mist}</b><i>?</i><span>Erros</span></div><div class="g-blun"><b>${c.blun}</b><i>??</i><span>Erros graves</span></div></div>
-      <span class="small">${u.src === 'li' ? 'Números da análise do próprio Lichess.' : 'O Lichess não tinha analisado: números calculados pelo app (podem ser um pouco diferentes dos do Lichess).'}</span></div>
-    <h3 class="sec">${u.moms.length ? (u.moms.length === 1 ? 'O momento que mais custou' : `Os ${u.moms.length} momentos que mais custaram`) : 'Seus erros'}</h3>
-    ${u.moms.length ? u.moms.map((m, i) => `<div class="res x rb-mom"><b>${esc(m.n)} <span class="tag a">${TIPO[m.tag]}</span></b><p>${esc(m.why)}</p><p class="ok">✓ ${esc(m.fix)}</p><button data-m="${i}">Ver no tabuleiro</button></div>`).join('') : '<div class="box">Nenhum erro grande nesta partida. Muito bem! 👏</div>'}
+      <span class="small">De ${me === 'w' ? 'brancas' : 'pretas'} contra ${esc(u.opName)} (${u.opR || '?'}) · ${d}${u.opening ? ' · ' + esc(u.opening) : ''}${u.myR ? ` · nota ${u.myR + (u.myD || 0)} (${u.myD >= 0 ? '+' : ''}${u.myD || 0})` : ''}</span>
+      <div class="u-tbl">
+        <div class="u-row u-th"><span></span><b>Você</b><b>${esc(u.opName)}</b></div>
+        <div class="u-row u-acc2"><span>Precisão</span><b class="me">${u.myAcc ?? '–'}</b><b>${u.opAcc ?? '–'}</b></div>
+        ${Object.entries(UC).map(([t, [nm, sym, col]]) => `<div class="u-row"><span><i style="background:${col}">${sym}</i>${nm}</span><b style="color:${(u.cnt[me][t] || 0) ? col : 'var(--mute)'}">${u.cnt[me][t] || 0}</b><b style="color:${(u.cnt[op][t] || 0) ? col : 'var(--mute)'}">${u.cnt[op][t] || 0}</b></div>`).join('')}
+      </div>
+      <span class="small">${u.src === 'li' ? 'Precisão e erros da análise do próprio Lichess.' : 'O Lichess não tinha analisado: números calculados pelo app.'}</span></div>
+    ${errs.length ? `<h3 class="sec">Seus erros: toque para ver</h3><div class="u-chips">${errs.map(chip).join('')}</div>` : '<div class="box">Nenhum erro seu nesta partida. Muito bem! 👏</div>'}
+    ${opErr.length ? `<h3 class="sec">Erros dele</h3><div class="u-chips">${opErr.map(chip).join('')}</div>` : ''}
     <div class="u-tip"><b>💡 ${esc(tip[0])}</b>${esc(tip[1])}</div>
-    <div class="acts">${u.moms.length ? '<button class="btn p" id="uTr">Treinar</button>' : ''}<button class="btn" id="uAn">Analisar</button><button class="btn" id="uRe">Atualizar</button></div>`;
-  const showM = i => {
-    const m = u.moms[i], p = m.pz; reset(p.fen, me === 'b'); const a = game.move(p.played); last = { from: a.from, to: a.to };
-    arrows = [[p.ba[0], p.ba[1], 'var(--good)']].concat(p.oa ? [[p.oa[0], p.oa[1], 'var(--bad)']] : []); marks = p.hang ? { [p.hang]: 'hang' } : {}; draw();
-  };
-  panel.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { showM(+b.dataset.m); boardEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
-  if ($('uTr')) $('uTr').onclick = () => { const list = u.moms.map(m => Object.assign({}, m.pz, { id: 'u' + u.id + '_' + m.k })); puzzleStart(() => list); };
-  $('uAn').onclick = () => { A.start = null; A.moves = u.sans.slice(); A.i = 0; A.cache = {}; A.flipped = me === 'b'; A.editing = false; location.hash = '#analisar'; };
+    <div class="acts">${Object.keys(u.moms).length ? '<button class="btn p" id="uTr">Treinar meus erros</button>' : ''}<button class="btn" id="uAn">Analisar</button><button class="btn" id="uRe">Atualizar</button></div>`;
+  const top0 = () => trainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('uFirst').onclick = () => uGo(0); $('uPrev').onclick = () => uGo(uI - 1); $('uNext').onclick = () => uGo(uI + 1, true); $('uLast').onclick = () => uGo(U.sans.length);
+  panel.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { uGo(+b.dataset.k + 1, true); top0(); });
+  const gph = $('uGph'); gph.onclick = e => { const r = gph.getBoundingClientRect(); uGo(Math.round((e.clientX - r.left) / r.width * U.sans.length)); };
+  if ($('uTr')) $('uTr').onclick = () => { const list = Object.entries(u.moms).map(([k, m]) => Object.assign({}, m.pz, { id: 'u' + u.id + '_' + k })); puzzleStart(() => list); top0(); };
+  $('uAn').onclick = () => { A.start = null; A.moves = u.sans.slice(); A.i = uI; A.cache = {}; A.flipped = me === 'b'; A.editing = false; location.hash = '#analisar'; };
   $('uRe').onclick = () => ultimaTab(true);
-  if (u.moms.length) showM(0); else { reset(u.fens[u.fens.length - 1], me === 'b'); onMove = null; draw(); }
+  // começa no erro que mais custou; sem erro, no fim da partida
+  const worst = errs.filter(x => x.t !== 'inacc').sort((a, b) => b.d - a.d)[0];
+  uGo(worst ? worst.k + 1 : U.sans.length);
 }
 
 // para os testes automáticos
