@@ -1627,7 +1627,27 @@ function route() {
   trainer.hidden = true; inicio();
 }
 addEventListener('hashchange', route);
+// ---------- Jogo limpo: enquanto o Lucas joga no Lichess, só a tela de início fica aberta ----------
+let jogando = false, jogoTimer = null;
+function lockShow() {
+  const t = document.body.dataset.tab, on = jogando && t !== 'inicio';
+  $('lock').hidden = !on; document.body.classList.toggle('locked', on);
+  if (on) { sfStopLive(); clearTimeout(timer); }
+}
+async function checkJogo() {
+  clearTimeout(jogoTimer);
+  if (document.hidden) return;
+  try {
+    const r = await fetch(`https://lichess.org/api/users/status?ids=${LIUSER}&withGameIds=true`, { cache: 'no-store' });
+    if (r.ok) { const was = jogando; jogando = !!((await r.json())[0] || {}).playing; lockShow(); if (was && !jogando && document.body.dataset.tab !== 'inicio') route(); }
+  } catch (e) {}
+  jogoTimer = setTimeout(checkJogo, jogando ? 10000 : 30000);
+}
+addEventListener('hashchange', () => { lockShow(); checkJogo(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkJogo(); });
+$('lockBack').onclick = () => { location.hash = '#inicio'; };
 $('danger').checked = !!save.danger;
 $('danger').onchange = e => { save.danger = e.target.checked; store(); draw(); };
 route();
+checkJogo();
 }

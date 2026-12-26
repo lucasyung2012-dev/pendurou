@@ -381,6 +381,10 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 .u-chips{display:flex;flex-wrap:wrap;gap:8px}.u-chip{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 6px;border-radius:99px;border:2px solid var(--c);background:var(--card);color:var(--ink);font:700 14px Sora,sans-serif;cursor:pointer;transition:transform .12s}
 .u-chip:active{transform:scale(.95)}.u-chip i{font-style:normal;background:var(--c);color:#fff;border-radius:99px;padding:2px 7px;font-size:12px}
 .bdg{animation:bdgIn .28s cubic-bezier(.3,1.6,.5,1) both}@keyframes bdgIn{from{transform:scale(0)}to{transform:scale(1)}}
+#lock{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0;z-index:40;display:grid;place-items:center;padding:24px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#lock[hidden]{display:none}.lk{max-width:340px;text-align:center;background:var(--card);border-radius:20px;padding:28px 22px;box-shadow:0 12px 40px rgba(8,16,36,.25);animation:bdgIn .3s ease-out both}
+.lk-i{width:64px;height:64px;margin:0 auto 12px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:36px}.lk h2{margin:0 0 8px;font:800 20px Sora,sans-serif}.lk p{margin:0 0 10px;line-height:1.45}.lk .btn{margin-top:8px;width:100%}
+body.locked main{overflow:hidden}
 .u-tip{background:light-dark(#fff4e0,#3a2e14);border-radius:12px;padding:12px 14px}.u-tip b{display:block;margin-bottom:2px}
 </style>
 </head>
@@ -389,6 +393,10 @@ section.tab.on.fromR{animation:inR .3s cubic-bezier(.2,.8,.2,1) both}section.tab
 <nav id="nav" aria-label="Abas"><div class="wrap"><a href="#inicio" data-t="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a><a href="#aberturas" data-t="aberturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M9 8h6M9 12h4"/></svg>Aberturas</a><a href="#erros" data-t="erros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>Erros</a><a href="#finais" data-t="finais"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v4M10 4h4"/><path d="M8 21h8M7 18h10l-1-7a4 4 0 0 0-8 0z"/></svg>Finais</a><a href="#robo" data-t="robo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v1M15 13v1M9 17h6"/><circle cx="12" cy="3.5" r="1"/></svg>Robô</a><a href="#analisar" data-t="analisar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/><path d="M7.5 12l2-2.5 2 1.5 2-3"/></svg>Analisar</a></div></nav>
 
 <main class="wrap">
+<div id="lock" hidden role="alertdialog" aria-labelledby="lockT"><div class="lk"><div class="lk-i">♞</div><h2 id="lockT">Você está jogando no Lichess</h2>
+<p>As ferramentas do Pendurou ficam fechadas durante a partida. Pense sozinho: é assim que você melhora de verdade. 💪</p>
+<p class="small">Quando a partida acabar, tudo abre sozinho. Aí a gente revisa juntos.</p>
+<button class="btn p" id="lockBack">Voltar ao início</button></div></div>
 <section class="tab" id="tab-inicio">
 <div class="hero2">
  <div class="src" id="hSrc" role="tablist" aria-label="Site"><button data-s="li">Lichess</button><button data-s="cc">chess.com</button></div>

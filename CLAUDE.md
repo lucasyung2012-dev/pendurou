@@ -30,6 +30,7 @@ No ar em https://lucasyung2012-dev.github.io/pendurou/ (GitHub Pages, da branch 
 - Licença GPL-3.0 (por causa do Stockfish) e créditos no README.
 
 ## Regras de jogo limpo (pedido do próprio Lucas)
+- O app fecha todas as abas, menos o Início, enquanto o Lucas joga no Lichess (`checkJogo` em app.js, `/api/users/status`). Não remover nem enfraquecer esse bloqueio.
 - Nunca ajudar durante uma partida em andamento, nem com dica de abertura. Só analisar depois que acabar.
 - Análise no app e jogar contra o robô do app são permitidos.
 
