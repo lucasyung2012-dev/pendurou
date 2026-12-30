@@ -1,8 +1,8 @@
 # Baixa as partidas do Lichess (API pública) e grava work/data/g-lichess.json
 # no mesmo formato das partidas do chess.com, para o resto do pipeline usar igual.
-# Uso: python3 scripts/lichess.py [usuario]   (padrão: lucasyung12)
+# Uso: python3 scripts/lichess.py [usuario]   (padrão: lucasyung2012)
 import json, sys, urllib.request, os
-U = (sys.argv[1] if len(sys.argv) > 1 else 'lucasyung12').lower()
+U = (sys.argv[1] if len(sys.argv) > 1 else 'lucasyung2012').lower()
 url = f'https://lichess.org/api/games/user/{U}?pgnInJson=true&clocks=true&opening=true'
 req = urllib.request.Request(url, headers={'Accept': 'application/x-ndjson', 'User-Agent': 'pendurou-script'})
 LOSE = {'mate': 'checkmated', 'resign': 'resigned', 'outoftime': 'timeout', 'timeout': 'abandoned', 'noStart': 'abandoned'}
