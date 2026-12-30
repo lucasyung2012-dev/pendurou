@@ -771,7 +771,7 @@ function finaisTab() {
 
 // ---------- início ----------
 // duas fontes de rating: chess.com (rating.js, gerado pelo pipeline) e Lichess (buscado ao vivo)
-const LIKEY = 'pendurou-lichess', LIUSER = 'LucasYung12';
+const LIUSER = 'LucasYung2012', LIKEY = 'pendurou-lichess-' + LIUSER.toLowerCase();  // conta nova (a LucasYung12 foi banida)
 let LI = []; try { LI = JSON.parse(localStorage.getItem(LIKEY) || '[]'); } catch (e) {}
 let RT, R_NOW, R_MAX;
 const src = () => save.src || 'li';
@@ -1419,7 +1419,7 @@ function coachShow() {
 
 // ---------- Minha última partida: baixa do Lichess e revisa lance a lance ----------
 // Se o Lichess já analisou a partida, usa a precisão, os erros e as avaliações dele. Se não, o Stockfish do app analisa aqui.
-const UKEY = 'pendurou-ultima-2';
+const UKEY = 'pendurou-ultima-' + LIUSER.toLowerCase();
 let U = null, uBusy = false, uI = 0;
 const wcp = l => l.mate != null ? (l.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, l.cp));  // centésimos, limite de 1000 como o Lichess
 const movAcc = d => Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * d) - 3.166924740191411 + 1));

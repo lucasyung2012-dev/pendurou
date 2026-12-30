@@ -1,6 +1,6 @@
 # Pendurou
 
-App de treino de xadrez do Lucas (LucasYung12), feito das partidas dele no chess.com e no Lichess.
+App de treino de xadrez do Lucas (Lichess: LucasYung2012, conta nova e última; a LucasYung12 foi banida. chess.com: lucasyung12, fechada), feito das partidas dele no chess.com e no Lichess.
 Objetivo: ele subir de rating (meta: Lichess ~1500, chess.com 1000). Usado quase sempre no **celular** (Safari, "Adicionar à tela de início").
 No ar em https://lucasyung2012-dev.github.io/pendurou/ (GitHub Pages, da branch `main`).
 
