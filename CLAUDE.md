@@ -1,6 +1,6 @@
 # Pendurou
 
-App de treino de xadrez do Lucas (Lichess: LucasYung2012, conta nova e última; a LucasYung12 foi banida. chess.com: lucasyung12, fechada), feito das partidas dele no chess.com e no Lichess.
+App de treino de xadrez do Lucas (Lichess: LucasYung2012, conta nova e última; a LucasYung12 foi banida. chess.com: LucasYungChess, conta nova; a lucasyung12 foi fechada), feito das partidas dele no chess.com e no Lichess.
 Objetivo: ele subir de rating (meta: Lichess ~1500, chess.com 1000). Usado quase sempre no **celular** (Safari, "Adicionar à tela de início").
 No ar em https://lucasyung2012-dev.github.io/pendurou/ (GitHub Pages, da branch `main`).
 
@@ -31,6 +31,7 @@ No ar em https://lucasyung2012-dev.github.io/pendurou/ (GitHub Pages, da branch 
 
 ## Regras de jogo limpo (pedido do próprio Lucas)
 - O app fecha todas as abas, menos o Início, enquanto o Lucas joga no Lichess (`checkJogo` em app.js, `/api/users/status`). Não remover nem enfraquecer esse bloqueio.
+- O bloqueio só vê partidas do Lichess: a API pública do chess.com não diz se há partida ao vivo. A API do chess.com responde 403 ao navegador headless daqui; para testar, repasse as respostas com `page.route`.
 - Nunca ajudar durante uma partida em andamento, nem com dica de abertura. Só analisar depois que acabar.
 - Análise no app e jogar contra o robô do app são permitidos.
 
