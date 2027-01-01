@@ -773,10 +773,13 @@ function finaisTab() {
 // duas fontes de rating: chess.com (rating.js, gerado pelo pipeline) e Lichess (buscado ao vivo)
 const LIUSER = 'LucasYung2012', LIKEY = 'pendurou-lichess-' + LIUSER.toLowerCase();  // conta nova (a LucasYung12 foi banida)
 let LI = []; try { LI = JSON.parse(localStorage.getItem(LIKEY) || '[]'); } catch (e) {}
+// chess.com: conta nova (a lucasyung12 foi fechada). Sem partidas ainda, o gráfico mostra o histórico da antiga.
+const CCUSER = 'LucasYungChess', CCKEY = 'pendurou-chesscom-' + CCUSER.toLowerCase();
+let CC = []; try { CC = JSON.parse(localStorage.getItem(CCKEY) || '[]'); } catch (e) {}
 let RT, R_NOW, R_MAX;
 const src = () => save.src || 'li';
 function setSeries() {
-  RT = src() === 'li' ? LI : RATING;
+  RT = src() === 'li' ? LI : (CC.length ? CC : RATING);
   if (!RT.length) { R_NOW = R_MAX = null; return; }
   R_NOW = RT[RT.length - 1]; R_MAX = RT.reduce((a, b) => b[1] > a[1] ? b : a);
 }
@@ -831,7 +834,7 @@ function inicio() {
   const li = src() === 'li';
   $('hSrc').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.s === src()); b.onclick = () => { save.src = b.dataset.s; store(); setSeries(); inicio(); }; });
   $('hLab').textContent = li ? 'Seu rating · rápidas · Lichess' : 'Seu rating · rápidas · chess.com';
-  $('chNote').textContent = li ? 'Partidas rápidas valendo rating no Lichess. No Lichess todo mundo começa com 1500, então os números são diferentes do chess.com.' : 'Partidas rápidas valendo rating no chess.com, desde maio de 2025. Toque no gráfico para ver cada partida.';
+  $('chNote').textContent = li ? 'Partidas rápidas valendo rating no Lichess. No Lichess todo mundo começa com 1500, então os números são diferentes do chess.com.' : (CC.length ? `Partidas rápidas valendo rating na conta nova do chess.com (${CCUSER}). Toque no gráfico para ver cada partida.` : 'Conta nova do chess.com ainda sem partidas rápidas: mostrando o histórico da conta antiga.');
   const live = li ? null : liveR;
   if (!R_NOW) {
     $('hR').innerHTML = `<span class="none">Jogue uma partida de Rápida no Lichess (${LIUSER})</span>`; $('hD').textContent = ''; $('spark').innerHTML = '';
@@ -851,8 +854,8 @@ function inicio() {
     const dl = pts.map((r, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(r).toFixed(1)}`).join('');
     $('spark').innerHTML = `<defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ff6b4a" stop-opacity=".45"/><stop offset="1" stop-color="#ff6b4a" stop-opacity="0"/></linearGradient></defs><path class="a" d="${dl}L120 44L0 44Z"/><path class="l" d="${dl}"/>`;
     // meta: no chess.com, voltar ao recorde; no Lichess, chegar a 1500 (onde todo mundo começa)
-    const goal = li ? Math.max(1500, best) : best, lo0 = Math.min(...RT.slice(-60).map(p => p[1]), li ? 1500 : 1e9) - (li ? 100 : 0), need = goal - now;
-    $('gLab').textContent = li ? (goal > 1500 ? 'Meta: voltar ao recorde' : 'Meta: chegar a 1500') : 'Meta: voltar ao recorde';
+    const goal = li ? Math.max(1500, best) : Math.max(1000, best), lo0 = Math.min(...RT.slice(-60).map(p => p[1]), li ? 1500 : 1e9) - (li ? 100 : 0), need = goal - now;
+    $('gLab').textContent = li ? (goal > 1500 ? 'Meta: voltar ao recorde' : 'Meta: chegar a 1500') : (goal > 1000 ? 'Meta: voltar ao recorde' : 'Meta: chegar a 1000');
     $('gTxt').textContent = need > 0 ? `faltam ${need} para ${goal}` : `recorde! ${now}`;
     requestAnimationFrame(() => $('gFill').style.width = Math.max(4, Math.min(100, 100 * (now - lo0) / Math.max(1, goal - lo0))) + '%');
   }
@@ -869,9 +872,24 @@ function inicio() {
   revCard($('revHome'));
 }
 // rating de agora, direto do chess.com (se tiver internet)
-fetch('https://api.chess.com/pub/player/lucasyung12/stats').then(r => r.json()).then(d => {
+fetch(`https://api.chess.com/pub/player/${CCUSER.toLowerCase()}/stats`).then(r => r.json()).then(d => {
   const r = d && d.chess_rapid && d.chess_rapid.last && d.chess_rapid.last.rating;
   if (r) { liveR = r; if (src() === 'cc') $('rPill').textContent = r; if (document.body.dataset.tab === 'inicio') inicio(); }
+}).catch(() => {});
+// partidas rápidas valendo rating da conta nova do chess.com (últimos 3 meses)
+fetch(`https://api.chess.com/pub/player/${CCUSER.toLowerCase()}/games/archives`).then(r => r.json()).then(async a => {
+  const me = CCUSER.toLowerCase(), pts = [];
+  for (const u of (a.archives || []).slice(-3)) {
+    const d = await (await fetch(u)).json();
+    for (const g of d.games || []) {
+      if (g.time_class !== 'rapid' || !g.rated || g.rules !== 'chess') continue;
+      const c = g.white.username.toLowerCase() === me ? 'white' : 'black', res = g[c].result;
+      pts.push([g.end_time, g[c].rating, res === 'win' ? 'w' : ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'].includes(res) ? 'd' : 'l']);
+    }
+  }
+  pts.sort((x, y) => x[0] - y[0]); CC = pts;
+  try { localStorage.setItem(CCKEY, JSON.stringify(pts)); } catch (e) {}
+  setSeries(); if (document.body.dataset.tab === 'inicio') inicio();
 }).catch(() => {});
 // partidas rápidas do Lichess (a API do Lichess permite ler direto do navegador)
 fetch(`https://lichess.org/api/games/user/${LIUSER}?perfType=rapid&rated=true&max=500&moves=false`, { headers: { Accept: 'application/x-ndjson' } })
